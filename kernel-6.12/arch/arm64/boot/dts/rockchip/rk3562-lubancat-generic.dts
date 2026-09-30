@@ -1,0 +1,987 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2022 Rockchip Electronics Co., Ltd.
+ *
+ */
+
+/dts-v1/;
+
+#include "rk3562.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include <dt-bindings/display/drm_mipi_dsi.h>
+#include "rk3562-linux.dtsi"
+#include "rk3562-rk809.dtsi"
+
+/ {
+	model = "Baicai RK3562 Development Board";
+	/* Keep the existing bootloader-compatible fallback. */
+	compatible = "rockchip,rk3562-evb1-lp4x-v10", "rockchip,rk3562";
+
+	rk817_sound: rk817-sound {
+		status = "okay";
+		compatible = "rockchip,multicodecs-card";
+		rockchip,card-name = "rockchip-rk817";
+		hp-det-gpio = <&gpio0 RK_PA4 GPIO_ACTIVE_LOW>;
+		rockchip,format = "i2s";
+		rockchip,mclk-fs = <256>;
+		rockchip,cpu = <&sai0>;
+		rockchip,codec = <&rk809_codec>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
+	};
+
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_enable_h>;
+
+		/* U19.12 WIFI_REG_ON_H; MMC owns this GPIO. */
+		post-power-on-delay-ms = <200>;
+		reset-gpios = <&gpio1 RK_PB4 GPIO_ACTIVE_LOW>;
+	};
+
+	vcc5v0_sys: vcc5v0-sys {
+		/* USB1 Type-C VBUS / schematic VCC_SYS, 5 V input. */
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+	};
+
+	vcc5v0_usb_host: vcc5v0-usb-host {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_usb_host";
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc5v0_sys>;
+		/* U11 EN through R57: USB20_HOST_EN. */
+		gpio = <&gpio0 RK_PC4 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usb_host_enable>;
+	};
+
+	vcc3v3_sys: vcc3v3-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+	
+	vcc3v3_lcd_n: vcc3v3-lcd0-n {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_lcd_n";
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc3v3_sys>;
+		gpio = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcd_power_enable>;
+		status = "okay";
+		regulator-state-mem {
+			regulator-off-in-suspend;
+		};
+	};
+
+	/* U6, shared 1.2 V camera supply. */
+	vdd1v2_cam: vdd1v2-cam {
+		compatible = "regulator-fixed";
+		regulator-name = "vdd1v2_dvp0";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		vin-supply = <&vcc3v3_sys>;
+		gpio = <&gpio3 RK_PA0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		status = "okay";
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-names = "default";
+		pinctrl-0 = <&sys_led>;
+
+		sys-led {
+			label = "sys-led";
+			/* SYS_LED drives LED1 through the Q3 NPN transistor. */
+			gpios = <&gpio0 RK_PC6 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+		};
+	};
+
+	vdd_npu: vdd-npu {
+		compatible = "pwm-regulator";
+		pwms = <&pwm6 0 5000 1>;
+		regulator-name = "vdd_npu";
+		regulator-min-microvolt = <800000>;
+		regulator-max-microvolt = <1100000>;
+		regulator-init-microvolt = <900000>;
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-settling-time-up-us = <250>;
+		/* U5 IN is VCC3V3_SYS; PWM_NPU is the feedback control. */
+		pwm-supply = <&vcc3v3_sys>;
+		status = "okay";
+	};
+
+	wireless-wlan {
+		compatible = "wlan-platdata";
+		rockchip,grf = <&sys_grf>;
+		/* U19 BL-M8800DS2 (AIC8800D80), SDIO + UART variant. */
+		wifi_chip_type = "aic8800";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_host_wake_irq>;
+		WIFI,host_wake_irq = <&gpio1 RK_PD0 GPIO_ACTIVE_HIGH>;
+		/* WIFI_REG_ON_H is managed by sdio_pwrseq, not a second owner. */
+		status = "okay";
+	};
+
+	wireless-bluetooth {
+		compatible = "bluetooth-platdata";
+		//wifi-bt-power-toggle;
+		uart_rts_gpios = <&gpio1 RK_PD3 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default", "rts_gpio";
+		pinctrl-0 = <&uart1m0_rtsn>;
+		pinctrl-1 = <&uart1_gpios>;
+		BT,reset_gpio    = <&gpio1 RK_PC0 GPIO_ACTIVE_HIGH>;
+		BT,wake_gpio     = <&gpio1 RK_PB6 GPIO_ACTIVE_HIGH>;
+		BT,wake_host_irq = <&gpio1 RK_PB5 GPIO_ACTIVE_HIGH>;
+		status = "okay";
+	};
+
+	backlight: backlight {
+		compatible = "pwm-backlight";
+		power-supply = <&vcc3v3_lcd_n>;
+		pwms = <&pwm5 0 25000 0>;
+		brightness-levels = <
+			  0  20  20  21  21  22  22  23
+			 23  24  24  25  25  26  26  27
+			 27  28  28  29  29  30  30  31
+			 31  32  32  33  33  34  34  35
+			 35  36  36  37  37  38  38  39
+			 40  41  42  43  44  45  46  47
+			 48  49  50  50  51  52  53  54
+			 55  55  56  57  58  59  60  61
+			 62  63  64  64  65  65  66  67
+			 68  69  70  71  71  72  73  74
+			 75  76  77  78  79  79  80  81
+			 82  83  84  85  86  86  87  88
+			 89  90  91  92  93  94  94  95
+			 96  97  98  99 100 101 101 102
+			103 104 105 106 107 107 108 109
+			110 111 112 113 114 115 115 116
+			117 118 119 120 121 122 123 123
+			124 125 126 127 128 129 130 130
+			131 132 133 134 135 136 136 137
+			138 139 140 141 142 143 143 144
+			145 146 147 147 148 149 150 151
+			152 153 154 155 156 156 157 158
+			159 157 158 159 160 161 162 162
+			163 164 165 166 167 168 169 169
+			170 171 172 173 174 175 175 176
+			177 178 179 180 181 182 182 183
+			184 185 186 187 188 189 190 190
+			191 192 193 194 195 196 197 197
+			198 199 200 201 202 203 204 204
+			205 206 207 208 209 209 210 211
+			212 213 213 214 214 215 215 216
+			216 217 217 218 218 219 219 220
+		>;
+		default-brightness-level = <200>;
+		status = "okay";
+	};
+
+	test-power {
+		status = "okay";
+	};
+};
+
+&cpu0 {
+	cpu-supply = <&vdd_cpu>;
+};
+
+&dfi {
+	status = "okay";
+};
+
+&display_subsystem {
+	devfreq = <&dmc>;
+	status = "okay";
+};
+
+&dmc {
+	center-supply = <&vdd_logic>;
+	vop-bw-dmc-freq = <
+	/* min_bw(MB/s) max_bw(MB/s) freq(KHz) */
+		0 99999 780000
+	>;
+	vop-frame-bw-dmc-freq = <
+	/* min_bw(MB/s) max_bw(MB/s) freq(KHz) */
+		0 99999 780000
+	>;
+	cpu-bw-dmc-freq = <
+	/* min_bw(MB/s) max_bw(MB/s) freq(KHz) */
+		0   350 324000
+		351 400 528000
+		401 99999 780000
+	>;
+	status = "okay";
+};
+
+&combphy_pu {
+	status = "okay";
+};
+
+&pwm6 {
+	status = "okay";
+	pinctrl-0 = <&pwm6m0_pins>;
+};
+
+&pwm5 {
+	/* LCD_BL_PWM: GPIO0_C2. */
+	pinctrl-0 = <&pwm5m0_pins>;
+	status = "okay";
+};
+
+&route_dsi {
+	status = "okay";
+};
+
+&video_phy {
+	status = "okay";
+};
+
+&jpegd {
+	status = "okay";
+};
+
+&jpegd_mmu {
+	status = "okay";
+};
+
+&mpp_srv {
+	status = "okay";
+};
+
+&i2c1 {
+	/* FPC1: SDA pin 5, SCL pin 6, reset pin 1, IRQ pin 4. */
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1m0_xfer>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	touchscreen: touchscreen@20 {
+		compatible = "synaptics,dsx-i2c";
+		reg = <0x20>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ts_int &ts_reset>;
+		/* Legacy DSX binding: the last IRQ cell is an IRQ trigger. */
+		synaptics,irq-gpio = <&gpio0 RK_PC0 IRQ_TYPE_EDGE_FALLING>;
+		synaptics,reset-gpio = <&gpio0 RK_PB7 GPIO_ACTIVE_HIGH>;
+		synaptics,irq-on-state = <0>;
+		synaptics,power-delay-ms = <200>;
+		synaptics,reset-delay-ms = <200>;
+		synaptics,reset-on-state = <0>;
+		synaptics,reset-active-ms = <20>;
+		status = "okay";
+	};
+};
+
+&i2c2 {
+	/* M0 belongs to PCIe reset/wake; M1 overlaps U29 SPI2. */
+	status = "disabled";
+};
+
+&rga2 {
+	status = "okay";
+};
+
+&rga2_mmu {
+	status = "okay";
+};
+
+&rknpu {
+	rknpu-supply = <&vdd_npu>;
+	status = "okay";
+};
+
+&rknpu_mmu {
+	status = "okay";
+};
+
+&rkvdec {
+	status = "okay";
+};
+
+&rkvdec_mmu {
+	status = "okay";
+};
+
+&rkvenc {
+	status = "okay";
+};
+
+&rkvenc_mmu {
+	status = "okay";
+};
+
+&saradc0 {
+	status = "okay";
+	vref-supply = <&vcc_1v8>;
+};
+
+&sdhci {
+	vmmc-supply = <&vcc_3v3>;
+	vqmmc-supply = <&vcc_1v8>;
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	max-frequency = <200000000>;
+	mmc-hs400-1_8v;
+	mmc-hs400-enhanced-strobe;
+	full-pwr-cycle-in-suspend;
+	status = "okay";
+};
+
+&tsadc {
+	status = "okay";
+};
+
+&vop {
+	status = "okay";
+};
+
+&vop_mmu {
+	status = "okay";
+};
+
+&pinctrl {
+	lcd {
+		lcd_power_enable: lcd-power-enable {
+			rockchip,pins = <0 RK_PB0 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	touchscreen {
+		ts_int: ts-int {
+			rockchip,pins = <0 RK_PC0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		ts_reset: ts-reset {
+			rockchip,pins = <0 RK_PB7 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	headphone {
+		hp_det: hp-det {
+			rockchip,pins = <0 RK_PA4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	usb {
+		usb_host_enable: usb-host-enable {
+			rockchip,pins = <0 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	leds {
+		sys_led: sys-led {
+			rockchip,pins = <0 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	sdio-pwrseq {
+		wifi_enable_h: wifi-enable-h {
+			rockchip,pins = <1 RK_PB4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	wireless-wlan {
+		wifi_host_wake_irq: wifi-host-wake-irq {
+			rockchip,pins = <1 RK_PD0 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+	};
+
+	wireless-bluetooth {
+		uart1_gpios: uart1-gpios {
+			rockchip,pins = <1 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&sai0 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2s0m0_lrck
+		     &i2s0m0_sclk
+		     &i2s0m0_sdi0
+		     &i2s0m0_sdo0>;
+};
+
+&sdmmc1 {
+	vmmc-supply = <&vcc3v3_sd>;
+	vqmmc-supply = <&vcca1v8_pmu>;
+	/* Apply the AIC bootstrap clock limit before any function probes. */
+	max-frequency = <25000000>;
+	no-sd;
+	no-mmc;
+	bus-width = <4>;
+	disable-wp;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	keep-power-in-suspend;
+	mmc-pwrseq = <&sdio_pwrseq>;
+	non-removable;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc1_bus4 &sdmmc1_cmd &sdmmc1_clk>;
+	sd-uhs-sdr104;
+	status = "okay";
+};
+
+&u2phy {
+	status = "okay";
+};
+
+&u2phy_host {
+	status = "okay";
+	phy-supply = <&vcc5v0_usb_host>;
+};
+
+&u2phy_otg {
+	status = "okay";
+};
+
+&uart1 {
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart1m0_xfer &uart1m0_ctsn>;
+};
+
+&usb_host0_ehci {
+	status = "okay";
+};
+
+&usb_host0_ohci {
+	status = "okay";
+};
+
+&usbdrd30 {
+	status = "okay";
+};
+
+&usbdrd_dwc3 {
+	status = "okay";
+
+	/* USB1 is the Type-C power/device port; CC1/CC2 have Rd to GND. */
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	phys = <&u2phy_otg>;
+	phy-names = "usb2-phy";
+	snps,dis_u2_susphy_quirk;
+	snps,usb2-lpm-disable;
+};
+
+&dsi {
+	status = "okay";
+
+	/*
+	 * FPC2: four DSI lanes, LCD_RST = GPIO0_A7.
+	 * 1080x1920 panel; initialization order supplied by the board owner.
+	 */
+	panel: panel@0 {
+		compatible = "simple-panel-dsi";
+		reg = <0>;
+		status = "okay";
+
+		backlight = <&backlight>;
+		reset-gpios = <&gpio0 RK_PA7 GPIO_ACTIVE_LOW>;
+		power-supply = <&vcc3v3_lcd_n>;
+
+		prepare-delay-ms = <120>;
+		reset-delay-ms = <120>;
+		init-delay-ms = <120>;
+		enable-delay-ms = <120>;
+		disable-delay-ms = <120>;
+		unprepare-delay-ms = <120>;
+
+		dsi,flags = <(MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST | MIPI_DSI_MODE_LPM)>;
+		dsi,format = <MIPI_DSI_FMT_RGB888>;
+		dsi,lanes = <4>;
+		bpc = <8>;
+
+		/* Preserve the panel-specific reset / display-on / sleep-out order. */
+		panel-init-sequence = [
+			15 00 02 FE 00
+			15 00 02 C2 08
+			15 00 02 35 00
+			15 00 02 53 20
+			15 00 02 51 FF
+			05 78 01 01
+			05 78 01 29
+			05 78 01 11
+		];
+
+		panel-exit-sequence = [
+			05 14 01 28
+			05 78 01 10
+		];
+
+		display-timings {
+			native-mode = <&timing0>;
+				timing0: timing0 {				
+				/* (1080 + 96 + 12 + 33) * (1920 + 4 + 1 + 3) * 60 */
+				clock-frequency = <141246480>;
+				hactive = <1080>;
+				vactive = <1920>;
+				hfront-porch = <96>;
+				hsync-len = <12>;
+				hback-porch = <33>;
+				vfront-porch = <4>;
+				vsync-len = <1>;
+				vback-porch = <3>;
+				hsync-active = <0>;
+				vsync-active = <0>;
+				de-active = <0>;
+				pixelclk-active = <0>;
+			};
+		};
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				panel_in_dsi: endpoint {
+					remote-endpoint = <&dsi_out_panel>;
+				};
+			};
+		};
+	};
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@1 {
+			reg = <1>;
+			dsi_out_panel: endpoint {
+				remote-endpoint = <&panel_in_dsi>;
+			};
+		};
+	};
+
+};
+
+&dsi_in_vp0 {
+	status = "okay";
+};
+
+&gpu {
+	mali-supply = <&vdd_gpu>;
+	status = "okay";
+};
+
+/* U27 -> RJ1: gigabit Ethernet on RGMII M0, independent of U29 SPI2. */
+&gmac0 {
+	/* PHY driver supplies both delays; disable the MAC delay lines. */
+	phy-mode = "rgmii-id";
+	clock_in_out = "output";
+	phy-supply = <&vcc_3v3>;
+	phy-handle = <&rgmii_phy>;
+
+	/* R99: ETH_CLK_25M_OUT_M0 -> PHY XTAL_OUT/EXT_CLK. */
+	assigned-clocks = <&cru CLK_GMAC_ETH_OUT2IO>;
+	assigned-clock-rates = <25000000>;
+
+	snps,reset-gpio = <&gpio3 RK_PB0 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	snps,reset-delays-us = <0 20000 100000>;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&rgmiim0_miim
+		     &rgmiim0_tx_bus2
+		     &rgmiim0_rx_bus2
+		     &rgmiim0_rgmii_clk
+		     &rgmiim0_rgmii_bus
+		     &ethm0_pins
+		     &gmac0_phy_reset
+		     &gmac0_phy_int>;
+	status = "okay";
+};
+
+&mdio0 {
+	status = "okay";
+
+	/* U27 is marked RTL8211F-CG/YT8531-CA; bind by the hardware PHY ID. */
+	rgmii_phy: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		/* PHYAD0 pulled up by R122; PHYAD1/2 pulled down by R123/124. */
+		reg = <1>;
+		clocks = <&cru CLK_GMAC_ETH_OUT2IO>;
+		interrupt-parent = <&gpio3>;
+		interrupts = <RK_PA1 IRQ_TYPE_LEVEL_LOW>;
+		status = "okay";
+	};
+};
+
+&pinctrl {
+	gmac0 {
+		gmac0_phy_reset: gmac0-phy-reset {
+			rockchip,pins = <3 RK_PB0 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		gmac0_phy_int: gmac0-phy-int {
+			rockchip,pins = <3 RK_PA1 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
+
+/*
+ * U29 GPIO_EXT (pin 4 is unconnected in the schematic):
+ *  1 = 3.3 V, 2 = 1.8 V, 12 = GND
+ *  3 = MOSI/GPIO3_D3, 5 = MISO/GPIO3_D2, 7 = CLK/GPIO4_B6
+ *  9 = CS1/GPIO4_B4, 11 = CS0/GPIO4_B5
+ *  6 = GPIO3_D1, 8 = GPIO3_C4, 10 = GPIO3_A7
+ * SPI2 and GPIO3_C4/D1 use the 1.8 V VCCIO6 domain. GPIO3_A7
+ * uses VCCIO1 (VCCIO_ACODEC). The power pins are not logic levels.
+ */
+&spi2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi2m0_pins &spi2m0_csn0 &spi2m0_csn1>;
+	num-cs = <2>;
+	status = "okay";
+
+	/* Start at 1 MHz; adjust to the attached peripheral's requirements. */
+	spidev@0 {
+		compatible = "rockchip,spidev";
+		reg = <0>;
+		spi-max-frequency = <1000000>;
+		status = "okay";
+	};
+
+	spidev@1 {
+		compatible = "rockchip,spidev";
+		reg = <1>;
+		spi-max-frequency = <1000000>;
+		status = "okay";
+	};
+};
+
+&gpio3 {
+	status = "okay";
+	/* Leave the three GPIOs unclaimed for libgpiod; no gpio-hog. */
+	gpio-line-names =
+		"", "", "", "", "", "", "", "U29_10_GPIO3_A7",
+		"", "", "", "", "", "", "", "",
+		"", "", "", "", "U29_8_GPIO3_C4", "", "", "",
+		"", "U29_6_GPIO3_D1", "", "", "", "", "", "";
+};
+
+&gpio4 {
+	status = "okay";
+};
+
+&sdmmc0 {
+	/* These pins carry Wi-Fi/BT control signals on this board. */
+	status = "disabled";
+};
+
+/*
+ * The shared RK809 include uses EVB labels for LDO1/LDO9. This board
+ * swaps the two rails: U22.23/LDO1 = VCC1V8_DVP, U22.6/LDO9 = VCC2V8_DVP.
+ * Use the board-specific aliases below when adding camera sensors.
+ */
+vcc1v8_cam: &vcc2v8_dvp {
+	regulator-name = "vcc1v8_dvp";
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	/* Also supplies SoC VCCIO5, even with no camera attached. */
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+vcc2v8_cam: &vcc1v8_dvp {
+	regulator-name = "vcc2v8_dvp";
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+};
+
+&i2c4 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c4m0_xfer>;
+	clock-frequency = <100000>;
+	status = "okay";
+
+	imx415: camera@37 {
+		compatible = "sony,imx415";
+		reg = <0x37>;
+		clocks = <&cru CLK_CAM0_OUT2IO>;
+		clock-names = "xvclk";
+		pinctrl-names = "default", "rockchip,camera_default";
+		pinctrl-0 = <&camm0_clk0_out>;
+		pinctrl-1 = <&camm0_clk0_out>;
+		reset-gpios = <&gpio3 RK_PB4 GPIO_ACTIVE_LOW>;
+		power-gpios = <&gpio3 RK_PC0 GPIO_ACTIVE_HIGH>;
+		avdd-supply = <&vcc2v8_cam>;
+		dovdd-supply = <&vcc1v8_cam>;
+		dvdd-supply = <&vdd1v2_cam>;
+		rockchip,camera-module-index = <0>;
+		rockchip,camera-module-facing = "back";
+		/* Select the installed IMX415 4K IQ profile. */
+		rockchip,camera-module-name = "CMK-OT2022-PX1";
+		rockchip,camera-module-lens-name = "IR0147-50IRC-8M-F20-4k";
+		rockchip,camera-hdr-mode = <0>;
+		status = "okay";
+
+		port {
+			imx415_out: endpoint {
+				remote-endpoint = <&cam0_in>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+};
+
+&i2c5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c5m0_xfer>;
+	clock-frequency = <100000>;
+	status = "okay";
+
+	imx415_1: camera@37 {
+		compatible = "sony,imx415";
+		reg = <0x37>;
+		clocks = <&cru CLK_CAM1_OUT2IO>;
+		clock-names = "xvclk";
+		pinctrl-names = "default", "rockchip,camera_default";
+		pinctrl-0 = <&camm0_clk1_out>;
+		pinctrl-1 = <&camm0_clk1_out>;
+		reset-gpios = <&gpio3 RK_PB5 GPIO_ACTIVE_LOW>;
+		power-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_HIGH>;
+		avdd-supply = <&vcc2v8_cam>;
+		dovdd-supply = <&vcc1v8_cam>;
+		dvdd-supply = <&vdd1v2_cam>;
+		rockchip,camera-module-index = <1>;
+		rockchip,camera-module-facing = "front";
+		rockchip,camera-module-name = "CMK-OT2022-PX1";
+		rockchip,camera-module-lens-name = "IR0147-50IRC-8M-F20-4k";
+		rockchip,camera-hdr-mode = <0>;
+		status = "okay";
+
+		port {
+			imx415_1_out: endpoint {
+				remote-endpoint = <&cam1_in>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+};
+
+/* The RK3562 drivers require all shared PHY/CSI hardware nodes enabled. */
+&csi2_dphy0_hw {
+	status = "okay";
+};
+
+&csi2_dphy1_hw {
+	status = "okay";
+};
+
+&mipi0_csi2_hw {
+	status = "okay";
+};
+
+&mipi1_csi2_hw {
+	status = "okay";
+};
+
+&mipi2_csi2_hw {
+	status = "okay";
+};
+
+&mipi3_csi2_hw {
+	status = "okay";
+};
+
+&rkcif {
+	status = "okay";
+};
+
+&rkcif_mmu {
+	status = "okay";
+};
+
+&rkisp {
+	status = "okay";
+};
+
+&rkisp_mmu {
+	status = "okay";
+};
+
+/* CAM0: sensor -> DPHY0 -> CSI0 -> CIF -> ISP virtual channel 0. */
+&csi2_dphy0 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			cam0_in: endpoint {
+				remote-endpoint = <&imx415_out>;
+				clock-lanes = <0>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+
+		port@1 {
+			reg = <1>;
+			cam0_dphy_out: endpoint {
+				remote-endpoint = <&cam0_csi_in>;
+			};
+		};
+	};
+};
+
+&mipi0_csi2 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			cam0_csi_in: endpoint {
+				remote-endpoint = <&cam0_dphy_out>;
+			};
+		};
+
+		port@1 {
+			reg = <1>;
+			cam0_csi_out: endpoint {
+				remote-endpoint = <&cam0_cif_in>;
+			};
+		};
+	};
+};
+
+&rkcif_mipi_lvds {
+	status = "okay";
+
+	port {
+		cam0_cif_in: endpoint {
+			remote-endpoint = <&cam0_csi_out>;
+		};
+	};
+};
+
+&rkcif_mipi_lvds_sditf {
+	status = "okay";
+
+	port {
+		cam0_sditf_out: endpoint {
+			remote-endpoint = <&cam0_isp_in>;
+		};
+	};
+};
+
+&rkisp_vir0 {
+	status = "okay";
+
+	port {
+		cam0_isp_in: endpoint {
+			remote-endpoint = <&cam0_sditf_out>;
+		};
+	};
+};
+
+/* CAM1: sensor -> DPHY3 -> CSI2 -> CIF -> ISP virtual channel 1. */
+&csi2_dphy3 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			cam1_in: endpoint {
+				remote-endpoint = <&imx415_1_out>;
+				clock-lanes = <0>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+
+		port@1 {
+			reg = <1>;
+			cam1_dphy_out: endpoint {
+				remote-endpoint = <&cam1_csi_in>;
+			};
+		};
+	};
+};
+
+&mipi2_csi2 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			cam1_csi_in: endpoint {
+				remote-endpoint = <&cam1_dphy_out>;
+			};
+		};
+
+		port@1 {
+			reg = <1>;
+			cam1_csi_out: endpoint {
+				remote-endpoint = <&cam1_cif_in>;
+			};
+		};
+	};
+};
+
+&rkcif_mipi_lvds2 {
+	status = "okay";
+
+	port {
+		cam1_cif_in: endpoint {
+			remote-endpoint = <&cam1_csi_out>;
+		};
+	};
+};
+
+&rkcif_mipi_lvds2_sditf {
+	status = "okay";
+
+	port {
+		cam1_sditf_out: endpoint {
+			remote-endpoint = <&cam1_isp_in>;
+		};
+	};
+};
+
+&rkisp_vir1 {
+	status = "okay";
+
+	port {
+		cam1_isp_in: endpoint {
+			remote-endpoint = <&cam1_sditf_out>;
+		};
+	};
+};

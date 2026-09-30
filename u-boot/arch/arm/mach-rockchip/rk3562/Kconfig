@@ -1,0 +1,41 @@
+if ROCKCHIP_RK3562
+
+config TARGET_EVB_RK3562
+	bool "EVB_RK3562"
+	select BOARD_LATE_INIT
+	help
+	  RK3562 EVB is a evaluation board for Rockchp RK3562.
+
+config ROCKCHIP_BOOT_MODE_REG
+	default 0xff010220
+
+config ROCKCHIP_STIMER_BASE
+	default 0xffa90020
+
+config SYS_SOC
+	default "rk3562"
+
+config SYS_CONFIG_NAME
+	default "rk3562_common"
+
+config TEXT_BASE
+	default 0x00200000
+
+config SYS_LOAD_ADDR
+	default 0x00c00800
+
+config SPL_BSS_START_ADDR
+	default 0x03fe0000
+
+config SPL_BSS_MAX_SIZE
+	default 0x00010000
+
+config SPL_HAS_BSS_LINKER_SECTION
+	default y
+
+config SYS_MALLOC_F_LEN
+	default 0x400
+
+source board/rockchip/evb_rk3562/Kconfig
+
+endif

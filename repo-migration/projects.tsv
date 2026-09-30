@@ -1,0 +1,10 @@
+path	commit	branch
+device/rockchip	c51126ae25b2f1d6717f2e54a222e600628dce13	detached
+kernel-6.12	470f9dccbdc42e7b8a824d0a5c5640a10e9457d2	develop-6.12
+lubancat-bin	896857623caf65f9ae040fd01cdce81933b2c7d3	detached
+prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu	adbb295a970c4b39dc487c95226fe84d2c460072	detached
+prebuilts/gcc/linux-x86/arm/gcc-arm-10.3-2021.07-x86_64-arm-none-linux-gnueabihf	2e89382ca3f8c34086272509ae4d7a5c340ffafc	detached
+rkbin	3e288fe814e059dd06833495f845cab04ac20a5c	detached
+tools	c27464a38afb984e5928e90371b57cd89291f288	detached
+u-boot	5b7906bd1367ca1ced83502723b1b83afebd6c90	detached
+ubuntu24.04	8ded23b34a79b5255deef0f3e81e78617a3fce5a	detached

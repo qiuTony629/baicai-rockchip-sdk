@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/dts-v1/;
+
+#include "rk3566-orangepi-3b.dtsi"
+#include "rk3566-orangepi-3b-u-boot.dtsi"
+
+/ {
+	model = "Xunlong Orange Pi CM4 on CM4 base board";
+	compatible = "xunlong,orangepi-cm4", "rockchip,rk3566";
+
+	vcc12v_dcin: regulator-12v-dcin {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc12v_dcin";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <12000000>;
+		regulator-max-microvolt = <12000000>;
+	};
+
+	vcc_sd_cm4: regulator-3v3-sd {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_sd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc3v3_sys>;
+	};
+};
+
+&vcc3v3_pcie30 {
+	/delete-property/ enable-active-high;
+	/delete-property/ gpios;
+	/delete-property/ pinctrl-names;
+	/delete-property/ pinctrl-0;
+	regulator-always-on;
+	regulator-boot-on;
+	vin-supply = <&vcc12v_dcin>;
+};
+
+&sdmmc0 {
+	vmmc-supply = <&vcc_sd_cm4>;
+};
+
+&gmac1 {
+	phy-mode = "rgmii";
+	phy-handle = <&cm4_phy>;
+	tx_delay = <0x30>;
+	rx_delay = <0x10>;
+	status = "okay";
+};
+
+&mdio1 {
+	cm4_phy: ethernet-phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0>;
+		reset-assert-us = <50000>;
+		reset-deassert-us = <200000>;
+		reset-gpios = <&gpio3 RK_PC2 GPIO_ACTIVE_LOW>;
+	};
+};
+
+&pmu_io_domains {
+	vccio1-supply = <&vcc_3v3>;
+	vccio4-supply = <&vcc_1v8>;
+};

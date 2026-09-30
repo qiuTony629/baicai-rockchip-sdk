@@ -1,0 +1,36 @@
+#!/bin/bash
+#
+# Copyright 2011 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# LubanCat overlay: Mali G52 + V4L2 rkmpp tweaks. The stock yocto Chromium 132
+# deb still needs Rockchip source patches (see debian12/packages-patches/chromium)
+# for full DMA-BUF video rendering; this wrapper only adjusts launch flags.
+
+export CHROME_WRAPPER="`readlink -f "$0"`"
+
+HERE="`dirname "$CHROME_WRAPPER"`"
+
+if ! command -v xdg-settings &> /dev/null; then
+  export PATH="$HERE:$PATH"
+else
+  xdg_app_dir="${XDG_DATA_HOME:-$HOME/.local/share/applications}"
+  mkdir -p "$xdg_app_dir"
+  [ -f "$xdg_app_dir/mimeapps.list" ] || touch "$xdg_app_dir/mimeapps.list"
+fi
+
+export CHROME_VERSION_EXTRA="stable"
+
+export GNOME_DISABLE_CRASH_DIALOG=SET_BY_GOOGLE_CHROME
+
+export LD_LIBRARY_PATH="$HERE:$LD_LIBRARY_PATH"
+
+exec < /dev/null
+exec > >(exec cat)
+exec 2> >(exec cat >&2)
+
+# Do not use --use-cmd-decoder=passthrough: Mali needs validating (Rockchip patch 0019).
+CHROME_EXTRA_ARGS="                             --ozone-platform=wayland --use-gl=angle --use-angle=gles-egl --no-sandbox --gpu-sandbox-start-early --ignore-gpu-blacklist --ignore-gpu-blocklist --enable-remote-extensions --enable-webgpu-developer-features --enable-unsafe-webgpu --show-component-extension-options --enable-gpu-rasterization --no-default-browser-check --disable-pings --media-router=0 --enable-accelerated-video-decode --enable-features=AcceleratedVideoEncoder,AcceleratedVideoDecoder,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL --enable-wayland-ime"
+
+exec -a "$0" "$HERE/chromium-bin" ${CHROME_EXTRA_ARGS} "$@"

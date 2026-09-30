@@ -1,0 +1,12 @@
+#include "rk3576-u-boot.dtsi"
+
+&pcie0 {
+	u-boot,dm-pre-reloc;
+	status = "disabled";
+};
+
+&sata0 {
+	u-boot,dm-pre-reloc;
+	vpcie3v3-supply = <&vcc3v3_pcie0>;
+	status = "okay";
+};

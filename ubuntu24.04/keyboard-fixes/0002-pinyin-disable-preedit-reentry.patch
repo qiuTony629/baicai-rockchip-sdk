@@ -1,0 +1,14 @@
+--- a/plugins/pinyin/src/chineselanguagefeatures.h
++++ b/plugins/pinyin/src/chineselanguagefeatures.h
+@@ -39,6 +39,11 @@
+ 
+     bool shouldDelayCandidateCommit() const override;
+ 
++    // Committed Hanzi are not editable pinyin. The generic word reentry
++    // path sends extra backspaces and restores them as preedit, which is
++    // particularly wrong for terminals with delayed surrounding-text updates.
++    bool restorePreedit() const override { return false; }
++
+     std::size_t primaryCandidateIndex() const override;
+ };
+ 

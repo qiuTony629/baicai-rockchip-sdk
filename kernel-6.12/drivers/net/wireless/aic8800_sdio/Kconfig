@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config AIC_WLAN_SDIO_SUPPORT
+	tristate "AIC8800 SDIO Wi-Fi"
+	depends on MMC && CFG80211
+	select FW_LOADER
+	help
+	  AIC8800/AIC8800DC/AIC8800D80 SDIO Wi-Fi, including BL-M8800DS2.
+	  Builds the aic8800_bsp and aic8800_sdio_fdrv modules.
+
+config AIC_FW_SDIO_PATH
+	string "AIC SDIO firmware directory"
+	depends on AIC_WLAN_SDIO_SUPPORT
+	default "/lib/firmware/aic8800/sdio"

@@ -1,0 +1,50 @@
+--- a/src/lib/logic/wordengine.cpp
++++ b/src/lib/logic/wordengine.cpp
+@@ -369,12 +369,13 @@
+ 
+     auto primaryIndex = d->languagePlugin->languageFeature()->primaryCandidateIndex();
+ 
+-    Q_ASSERT(d->candidates->size() <= 1 || d->candidates->size() > primaryIndex);
++    // Pinyin reserves index 2, but invalid/incomplete input may have no
++    // prediction at that index. Fall back to the user preedit below.
+ 
+     if (d->candidates->size() == 0) {
+         // We should always have at least one entry due to the user input
+         qWarning() << __PRETTY_FUNCTION__ << "User candidate missing";
+-    } else if (d->candidates->size() == 1) {
++    } else if (std::size_t(d->candidates->size()) <= primaryIndex) {
+         // We don't have any predictions, so the user input is the primary candidate
+         WordCandidate primary = d->candidates->value(0);
+         Q_EMIT primaryCandidateChanged(primary.word());
+@@ -460,8 +461,8 @@
+         return true;
+     }
+ 
+-    int *v0 = (int *) malloc(sizeof(int) * word1.size() + 1);
+-    int *v1 = (int *) malloc(sizeof(int) * word1.size() + 1);
++    int *v0 = (int *) malloc(sizeof(int) * (word1.size() + 1));
++    int *v1 = (int *) malloc(sizeof(int) * (word1.size() + 1));
+ 
+     for (int i = 0; i < word2.size() + 1; i++) {
+         v0[i] = i;
+@@ -495,7 +496,7 @@
+ {
+     Q_D(WordEngine);
+     if(isEnabled()) {
+-        d->candidates = new WordCandidateList();
++        d->candidates->clear();
+         if (d->currentText) {
+             WordCandidate userCandidate(WordCandidate::SourceUser, d->currentText->preedit());
+             d->candidates->append(userCandidate);
+--- a/plugins/pinyin/src/pinyinplugin.cpp
++++ b/plugins/pinyin/src/pinyinplugin.cpp
+@@ -51,7 +51,8 @@
+ {
+     Q_EMIT newPredictionSuggestions(word, suggestions, strategy);
+     if (word != m_nextWord) {
+-        Q_EMIT parsePredictionText(word);
++        // Process the newest queued preedit, not the stale result again.
++        Q_EMIT parsePredictionText(m_nextWord);
+     } else {
+         m_processingWord = false;
+     }

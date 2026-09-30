@@ -1,0 +1,94 @@
+#!/bin/sh
+set -eu
+# Run inside a fresh Noble rootfs after installing the KDE/Maliit packages.
+. /etc/os-release
+[ "$VERSION_CODENAME" = noble ]
+mkdir -p /etc/sddm.conf.d /etc/systemd/user/plasma-kwin_wayland.service.d
+cat > /etc/sddm.conf.d/20-autologin-wayland.conf <<'CONFIG'
+[Autologin]
+User=cat
+Session=plasmawayland.desktop
+Relogin=false
+CONFIG
+cat > /etc/sddm.conf.d/10-wayland.conf <<'CONFIG'
+[General]
+DisplayServer=wayland
+DefaultSession=plasmawayland.desktop
+CONFIG
+cat > /etc/systemd/user/plasma-kwin_wayland.service.d/drm.conf <<'CONFIG'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/kwin_wayland_wrapper --drm --xwayland
+Environment=KWIN_COMPOSE=O2ES
+Environment=KWIN_OPENGL_INTERFACE=egl
+CONFIG
+cat > /etc/systemd/user/plasma-kwin_wayland.service.d/virtual-keyboard.conf <<'CONFIG'
+[Service]
+UnsetEnvironment=QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
+Environment=KWIN_IM_SHOW_ALWAYS=1
+CONFIG
+if [ -f /etc/profile.d/x11.sh ]; then
+    sed -i '/^export DISPLAY=/d' /etc/profile.d/x11.sh
+fi
+# Defaults apply to new users; initialize the SDK's existing cat account too.
+mkdir -p /etc/skel/.config/plasma-workspace/env /etc/skel/.config/autostart
+# PowerDevil uses seconds for DPMS and milliseconds for display dimming.
+for profile in AC Battery LowBattery; do
+    kwriteconfig5 --file /etc/skel/.config/powermanagementprofilesrc \
+        --group "$profile" --group DPMSControl --key idleTime 600
+    kwriteconfig5 --file /etc/skel/.config/powermanagementprofilesrc \
+        --group "$profile" --group DimDisplay --key idleTime 540000
+done
+# PulseAudio is activated by its systemd socket; X11 modules are unused.
+cat > /etc/skel/.config/autostart/pulseaudio.desktop <<'CONFIG'
+[Desktop Entry]
+Type=Application
+Name=PulseAudio X11 integration
+Hidden=true
+CONFIG
+cat > /etc/skel/.config/plasma-workspace/env/50-maliit-wayland.sh <<'CONFIG'
+if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
+    # Qt 5 distinguishes an unset variable from an empty value: QT_IM_MODULE=
+    # selects compose, bypassing Wayland preedit/commit events from Maliit.
+    unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS QT_QUICK_BACKEND
+    export QT_QPA_PLATFORM=wayland
+    export GDK_BACKEND=wayland
+    # Keep GPU rendering, but avoid Mali's threaded EGL surface teardown crash.
+    export QT_OPENGL=es2 QSG_RENDER_LOOP=basic
+fi
+CONFIG
+cat > /etc/skel/.config/plasma-localerc <<'CONFIG'
+[Formats]
+LANG=zh_CN.UTF-8
+[Translations]
+LANGUAGE=zh_CN:zh
+CONFIG
+mkdir -p /usr/local/share/applications
+cat > /usr/local/share/applications/com.github.maliit.keyboard.desktop <<'CONFIG'
+[Desktop Entry]
+Name=Maliit
+Name[zh_CN]=Maliit 屏幕键盘
+Exec=env -u QT_QUICK_BACKEND -u QT_IM_MODULE QT_OPENGL=es2 QSG_RENDER_LOOP=basic QT_LOGGING_RULES=*.debug=false maliit-keyboard
+Type=Application
+X-KDE-Wayland-VirtualKeyboard=true
+Icon=input-keyboard-virtual
+NoDisplay=true
+CONFIG
+cat > /etc/skel/.config/kwinrc <<'CONFIG'
+[Wayland]
+InputMethod=/usr/local/share/applications/com.github.maliit.keyboard.desktop
+VirtualKeyboardEnabled=true
+CONFIG
+mkdir -p /home/cat/.config
+cp -a /etc/skel/.config/. /home/cat/.config/
+chown -R cat:cat /home/cat/.config
+cat > /usr/share/glib-2.0/schemas/90-lubancat-maliit.gschema.override <<'CONFIG'
+[org.maliit.keyboard.maliit]
+enabled-languages=['en', 'zh-hans', 'emoji']
+active-language='en'
+CONFIG
+glib-compile-schemas /usr/share/glib-2.0/schemas
+python3 /usr/local/sbin/lubancat-maliit-hide-button.py
+printf '/usr/bin/sddm\n' > /etc/X11/default-display-manager
+systemctl enable sddm
+systemctl set-default graphical.target

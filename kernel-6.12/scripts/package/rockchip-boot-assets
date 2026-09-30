@@ -1,0 +1,85 @@
+#!/bin/sh
+# Shared by builddeb and the SDK extboot builder. Never select a DTB by sorting.
+set -eu
+
+dest=$1
+: "${srctree:?}" "${objtree:?}" "${SRCARCH:?}" "${KERNELRELEASE:?}"
+: "${RK_KERNEL_DTS_NAME:?Pass the selected board DTS name when packaging}"
+chip=${RK_CHIP:-${RK_KERNEL_DTS_NAME%%-*}}
+case "$chip" in rk[0-9][0-9][0-9][0-9]) ;; *) echo "Invalid Rockchip processor: $chip" >&2; exit 1 ;; esac
+case "$RK_KERNEL_DTS_NAME" in
+    "$chip"-*) ;;
+    rk356x-lubancat-generic) [ "$chip" = rk3566 ] || { echo "Board DTS does not match $chip" >&2; exit 1; } ;;
+    *) echo "Board DTS does not match $chip" >&2; exit 1 ;;
+esac
+dtbs="$objtree/arch/$SRCARCH/boot/dts/rockchip"
+board_dtb="$dtbs/$RK_KERNEL_DTS_NAME.dtb"
+[ -s "$board_dtb" ] || { echo "Missing selected DTB: $board_dtb" >&2; exit 1; }
+main_version=$(printf '%s' "$KERNELRELEASE" | cut -d. -f1,2)
+uenv="$srctree/arch/$SRCARCH/boot/dts/rockchip/uEnv"
+uenv_soc=$chip
+case "$chip" in rk3566|rk3568) uenv_soc=rk356x ;; esac
+mkdir -p "$dest/dtb/overlay" "$dest/uEnv" "$dest/extlinux"
+for f in "$dtbs/$chip"-lubancat*.dtb; do
+    [ ! -f "$f" ] || cp "$f" "$dest/dtb/"
+done
+for f in "$dtbs/overlay/$chip"-*.dtbo; do
+    [ ! -f "$f" ] || cp "$f" "$dest/dtb/overlay/"
+done
+cp "$board_dtb" "$dest/dtb/"
+cp "$board_dtb" "$dest/rk-kernel.dtb"
+printf '%s\n' "$RK_KERNEL_DTS_NAME" > "$dest/rockchip-board"
+for f in "$uenv"/uEnv*.txt "$uenv/$uenv_soc"/*.txt; do
+    [ -f "$f" ] || continue
+    sed -e "s/^uname_r=.*/uname_r=$KERNELRELEASE/" \
+        -e '/^initrd=/d' -e "/^uname_r=/a initrd=initrd-$main_version" \
+        "$f" > "$dest/uEnv/$(basename "$f")"
+done
+
+# Keep extlinux and the script fallback on the same board and boot arguments.
+bootargs='root=/dev/mmcblk0p3 boot_part=2 earlyprintk console=tty1 console=ttyFIQ0 consoleblank=0 loglevel=7 rootwait rw rootfstype=ext4 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory swapaccount=1 switolb=1 coherent_pool=1m'
+if [ "$RK_KERNEL_DTS_NAME" = rk3562-lubancat-generic ]; then
+    # Keep printk on the serial console so deferred fbcon preserves the logo.
+    # Userspace can still open tty1; getty output triggers console takeover.
+    bootargs=$(printf '%s\n' "$bootargs" | sed 's/ console=tty1 / /')
+fi
+cat > "$dest/extlinux/extlinux.conf" <<EOF
+label kernel-$KERNELRELEASE
+    kernel /Image-$KERNELRELEASE
+    devicetree /rk-kernel.dtb
+    append $bootargs
+EOF
+initrd="$srctree/../lubancat-bin/initrd/$SRCARCH/initrd-$main_version"
+ramdisk='-'
+if [ -f "$initrd" ]; then
+    cp "$initrd" "$dest/initrd-$main_version"
+    printf '    initrd /initrd-%s\n' "$main_version" >> "$dest/extlinux/extlinux.conf"
+    ramdisk='${ramdisk_addr_r}'
+fi
+cat > "$dest/boot.cmd" <<EOF
+echo [boot.cmd] $RK_KERNEL_DTS_NAME
+setenv bootargs $bootargs
+if load \${devtype} \${devnum}:\${distro_bootpart} \${kernel_addr_r} /Image-$KERNELRELEASE; then
+    if load \${devtype} \${devnum}:\${distro_bootpart} \${fdt_addr_r} /rk-kernel.dtb; then
+EOF
+if [ -f "$initrd" ]; then
+    cat >> "$dest/boot.cmd" <<EOF
+        if load \${devtype} \${devnum}:\${distro_bootpart} \${ramdisk_addr_r} /initrd-$main_version; then
+            booti \${kernel_addr_r} $ramdisk \${fdt_addr_r}
+        fi
+EOF
+else
+    printf '        booti ${kernel_addr_r} - ${fdt_addr_r}\n' >> "$dest/boot.cmd"
+fi
+cat >> "$dest/boot.cmd" <<'EOF'
+    fi
+fi
+echo [boot.cmd] boot failed
+false
+EOF
+mkimage -A "$SRCARCH" -O linux -T script -C none -n "$RK_KERNEL_DTS_NAME" \
+    -d "$dest/boot.cmd" "$dest/boot.scr"
+for name in logo_kernel.bmp; do
+    [ ! -f "$objtree/$name" ] || cp "$objtree/$name" "$dest/"
+done
+[ ! -f "$objtree/logo_boot.bmp" ] || cp "$objtree/logo_boot.bmp" "$dest/logo.bmp"

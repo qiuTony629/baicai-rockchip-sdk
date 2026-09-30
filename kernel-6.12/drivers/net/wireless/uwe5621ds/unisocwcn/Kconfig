@@ -1,0 +1,13 @@
+menu "UNISOC UWE5621DS (RK3576 SDIO)"
+
+config WCN_BSP_DRIVER_BUILDIN
+	bool "Build BSP driver into kernel image"
+	default n
+
+config RK_WIFI_DEVICE_UWE5621
+	bool "Rockchip RK3576 UWE5621DS SDIO"
+	default y
+	help
+	  UWE5621DS combo chip on Rockchip boards via SDIO.
+
+endmenu

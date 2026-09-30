@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config TOUCHSCREEN_SYNAPTICS_DSX
+	tristate "Synaptics DSX RMI4 I2C touchscreen"
+	depends on I2C && OF && GPIOLIB
+	help
+	  Synaptics DSX F11/F12 multitouch over I2C. Supports the
+	  synaptics,dsx-i2c device tree binding. The module is synaptics_dsx.

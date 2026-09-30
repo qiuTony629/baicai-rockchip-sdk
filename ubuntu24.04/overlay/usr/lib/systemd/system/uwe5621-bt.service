@@ -1,0 +1,14 @@
+[Unit]
+Description=UWE5621DS Bluetooth init (ttyBT0 + hciattach)
+After=local-fs.target systemd-modules-load.service
+ConditionPathExists=/lib/modules
+ConditionPathExists=/proc/device-tree/sprd-wlan/compatible
+ConditionPathExists=/proc/device-tree/uwe-bsp/compatible
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/uwe5621-bt-init.sh
+
+[Install]
+WantedBy=multi-user.target

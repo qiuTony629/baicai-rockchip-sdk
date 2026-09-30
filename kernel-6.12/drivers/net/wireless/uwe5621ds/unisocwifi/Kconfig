@@ -1,0 +1,7 @@
+config WLAN_UWE5621
+	tristate "UWE5621DS Wi-Fi Driver"
+	depends on CFG80211
+	default m
+	help
+	  SDIO WiFi driver for Unisoc UWE5621DS on Rockchip RK3576.
+	  Module name: sprdwl_ng.

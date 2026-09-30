@@ -1,0 +1,10 @@
+# Build output stays local; source packages and toolchains remain tracked.
+/.repo/
+/output/
+/output-release/
+/rockdev
+/git-info.txt
+/*.deb
+/*.buildinfo
+/*.changes
+
