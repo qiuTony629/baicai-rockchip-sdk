@@ -8,3 +8,24 @@
 /*.buildinfo
 /*.changes
 
+# Editor / local IDE
+.vscode/
+.idea/
+
+# Kernel / extboot compile products (keep scripts, logos, uEnv, extlinux)
+/kernel-6.12/extboot/Image-*
+/kernel-6.12/extboot/System.map-*
+/kernel-6.12/extboot/config-*
+/kernel-6.12/extboot/initrd-*
+/kernel-6.12/extboot/rk-kernel.dtb
+/kernel-6.12/extboot/boot.scr
+/kernel-6.12/extboot/dtb/
+/kernel-6.12/extboot/kerneldeb/
+/kernel-6.12/extboot.img
+/kernel-6.12/vmlinux
+/kernel-6.12/arch/arm64/boot/Image
+/kernel-6.12/arch/arm64/boot/Image.gz
+
+# Python bytecode under overlays
+**/__pycache__/
+*.py[cod]

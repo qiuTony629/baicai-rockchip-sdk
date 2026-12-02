@@ -8,7 +8,7 @@ esac
 
 . /etc/os-release
 [ "$VERSION_CODENAME" = noble ]
-PACKAGE_LIST=/usr/local/share/lubancat/kde-packages.list
+PACKAGE_LIST=/usr/local/share/baicai/kde-packages.list
 [ -s "$PACKAGE_LIST" ]
 mapfile -t KDE_PACKAGES < <(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$PACKAGE_LIST")
 [ "${#KDE_PACKAGES[@]}" -gt 0 ]

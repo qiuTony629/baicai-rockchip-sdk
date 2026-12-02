@@ -6,10 +6,12 @@
 #endif
 
 #include <linux/clk.h>
+#include <linux/delay.h>
 #include <linux/dma-mapping.h>
 #include <linux/firmware.h>
 #include <linux/iopoll.h>
 #include <linux/iosys-map.h>
+#include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
 
@@ -984,6 +986,16 @@ static int panthor_fw_start(struct panthor_device *ptdev)
 
 	ptdev->fw->booted = false;
 	panthor_job_irq_resume(&ptdev->fw->irq, ~0);
+
+	/*
+	 * Ensure MCU is held disabled before AUTO. On Rockchip Valhall CSF the
+	 * proprietary stack never leaves MCU in an undefined control state
+	 * when kicking firmware; a stray ENABLE/AUTO residue can hard-lock.
+	 */
+	gpu_write(ptdev, MCU_CONTROL, MCU_CONTROL_DISABLE);
+	wmb();
+	udelay(10);
+
 	gpu_write(ptdev, MCU_CONTROL, MCU_CONTROL_AUTO);
 
 	if (!wait_event_timeout(ptdev->fw->req_waitqueue,

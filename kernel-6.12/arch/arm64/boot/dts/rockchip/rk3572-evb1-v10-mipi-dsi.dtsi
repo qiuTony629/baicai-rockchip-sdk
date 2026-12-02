@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * RK3572 EVB1 / Baicai MIPI-DSI panel (Meizu E3 1080x2160).
+ * Panel needs no vendor init: Sleep Out (0x11) + Display On (0x29) only.
+ * Backlight: SGM37604A on I2C2 (@36). Touch: sec_ts on I2C2 (@48).
+ */
+
+#include <dt-bindings/display/drm_mipi_dsi.h>
+
+/ {
+	vcc3v3_lcd: vcc3v3-lcd {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_lcd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc_3v3_s0>;
+		gpio = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcd_pwr_en>;
+		regulator-boot-on;
+		regulator-always-on;
+		status = "okay";
+	};
+};
+
+&display_subsystem {
+	status = "okay";
+};
+
+&vop {
+	status = "okay";
+};
+
+&vop_mmu {
+	status = "okay";
+};
+
+&mipitx_dphy {
+	status = "okay";
+};
+
+&dsi {
+	status = "okay";
+	/* ~157 MHz * 24 bpp / 4 lanes ≈ 942 Mbps */
+	rockchip,lane-rate = <1000>;
+
+	dsi_panel: panel@0 {
+		compatible = "simple-panel-dsi";
+		reg = <0>;
+		status = "okay";
+
+		backlight = <&sgm37604_bl>;
+		power-supply = <&vcc3v3_lcd>;
+		reset-gpios = <&gpio3 RK_PD5 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcd_rst_gpio>;
+
+		prepare-delay-ms = <20>;
+		reset-delay-ms = <20>;
+		init-delay-ms = <120>;
+		enable-delay-ms = <50>;
+		disable-delay-ms = <50>;
+		unprepare-delay-ms = <20>;
+
+		dsi,flags = <(MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
+			      MIPI_DSI_MODE_LPM)>;
+		dsi,format = <MIPI_DSI_FMT_RGB888>;
+		dsi,lanes = <4>;
+		bpc = <8>;
+
+		/* Sleep Out + Display On only */
+		panel-init-sequence = [
+			05 78 01 11
+			05 0a 01 29
+		];
+
+		panel-exit-sequence = [
+			05 00 01 28
+			05 00 01 10
+		];
+
+		disp_timings0: display-timings {
+			native-mode = <&dsi_timing0>;
+			dsi_timing0: timing0 {
+				clock-frequency = <157000000>;
+				hback-porch = <13>;
+				hactive = <1080>;
+				hfront-porch = <115>;
+				hsync-len = <3>;
+				vback-porch = <10>;
+				vactive = <2160>;
+				vfront-porch = <10>;
+				vsync-len = <4>;
+				de-active = <0>;
+				pixelclk-active = <0>;
+			};
+		};
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				panel_in_dsi: endpoint {
+					remote-endpoint = <&dsi_out_panel>;
+				};
+			};
+		};
+	};
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@1 {
+			reg = <1>;
+			dsi_out_panel: endpoint {
+				remote-endpoint = <&panel_in_dsi>;
+			};
+		};
+	};
+};
+
+/*
+ * 1080x2160 exceeds RK3572 VP1 max_output {2048,2048}; must use VP0
+ * (max 4096x4096). mode_valid only checks width, so VP1 can still bind
+ * and then hang the bus with no console output.
+ */
+&route_dsi {
+	status = "okay";
+	connect = <&vp0_out_dsi>;
+};
+
+&dsi_in_vp0 {
+	status = "okay";
+};
+
+&dsi_in_vp1 {
+	status = "disabled";
+};
+
+&dsi_in_vopl {
+	status = "disabled";
+};
+
+&pinctrl {
+	lcd {
+		lcd_rst_gpio: lcd-rst-gpio {
+			rockchip,pins = <3 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		lcd_pwr_en: lcd-pwr-en {
+			rockchip,pins = <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};

@@ -1,0 +1,6 @@
+Panthor CSF firmware (mali_csffw.bin) from linux-firmware.
+Required paths:
+  arm/mali/arch10.12/mali_csffw.bin  # RK3572 (Mali-G310, GPU id 0xacb4)
+  arm/mali/arch10.8/mali_csffw.bin   # RK3588 (Mali-G610)
+Source: https://gitlab.com/kernel-firmware/linux-firmware
+Licence: Redistributable; see LICENCE.mali_csffw in linux-firmware.

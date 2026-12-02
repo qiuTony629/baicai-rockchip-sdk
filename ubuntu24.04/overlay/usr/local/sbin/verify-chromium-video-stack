@@ -44,9 +44,10 @@ grep -Eq '^[[:space:]]*alsa_monitor\.enabled[[:space:]]*=[[:space:]]*false[[:spa
 	"$WIREPLUMBER_CONFIG" || fail "WirePlumber ALSA monitor is not disabled"
 
 [ -x "$WRAPPER" ] || fail "missing executable $WRAPPER"
-if grep '^CHROME_EXTRA_ARGS=' "$WRAPPER" | grep -F -- '--use-cmd-decoder=passthrough' >/dev/null; then
-	fail "Chromium wrapper still enables passthrough command decoder"
-fi
+grep '^CHROME_EXTRA_ARGS=' "$WRAPPER" | grep -F -- '--ozone-platform=wayland' >/dev/null ||
+	fail "Chromium wrapper missing Ozone Wayland"
+grep '^CHROME_EXTRA_ARGS=' "$WRAPPER" | grep -F -- '--enable-accelerated-video-decode' >/dev/null ||
+	fail "Chromium wrapper missing accelerated video decode"
 
 systemctl is-enabled rockchip.service >/dev/null ||
 	fail "rockchip.service is not enabled"

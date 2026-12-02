@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* Board1, RK3572_Schematic1_2026-11-14.pdf; CSI/HDMI off; MIPI-DSI in mipi-dsi.dtsi. */
+
+#include <dt-bindings/display/rockchip_vop.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3572.dtsi"
+#include "rk3572-linux.dtsi"
+#include "rk3572-evb1-v10-rk806.dtsi"
+#include "rk3572-evb1-v10-i2c1.dtsi"
+#include "rk3572-evb1-v10-peripherals.dtsi"
+#include "rk3572-evb1-v10-mipi-dsi.dtsi"
+
+/ {
+	model = "Rockchip RK3572 EVB1 V10 Board";
+	compatible = "rockchip,rk3572-evb1-v10", "rockchip,rk3572";
+
+	aliases {
+		mmc0 = &sdhci;
+		mmc1 = &sdmmc1;
+	};
+
+	/* ADC1 is the SW1..SW4 ladder, not a DDR identification strap. */
+	adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 1>;
+		io-channel-names = "buttons";
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+
+		key-sw1 {
+			label = "SW1";
+			linux,code = <KEY_VOLUMEUP>;
+			press-threshold-microvolt = <18000>;
+		};
+
+		key-sw2 {
+			label = "SW2";
+			linux,code = <KEY_VOLUMEDOWN>;
+			press-threshold-microvolt = <426000>;
+		};
+
+		key-sw3 {
+			label = "SW3";
+			linux,code = <KEY_MENU>;
+			press-threshold-microvolt = <895000>;
+		};
+
+		key-sw4 {
+			label = "SW4";
+			linux,code = <KEY_BACK>;
+			press-threshold-microvolt = <1236000>;
+		};
+	};
+
+	/*
+	 * Charger SYS (NVDC): SY6970 SYS_MIN max is 3.7 V.
+	 * With VBUS, SYS = max(SYS_MIN, VBAT); without VBUS, SYS follows VBAT.
+	 * 3.8 V here is only a software VIN placeholder for RK806.
+	 */
+	vcc_sys: vcc-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_sysin";
+		regulator-min-microvolt = <3800000>;
+		regulator-max-microvolt = <3800000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	/* U6 is enabled in hardware by VCCIO_1V8_S0. */
+	vcc_3v3_s0: vcc-3v3-s0 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3_s0";
+		vin-supply = <&vcc_3v3_s3>;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	vcc5v0_usba: vcc5v0-usba {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_usba";
+		vin-supply = <&vcc_sys>;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		gpio = <&gpio0 RK_PD3 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_usba_pwren>;
+	};
+};
+
+/* GPIO0_A0 is PMIC_INT_L on this board, not an external audio clock. */
+&aupll_ref_io {
+	status = "disabled";
+};
+
+&cpu_l0 {
+	cpu-supply = <&vdd_cpu_lit_s0>;
+};
+
+&cpu_l4 {
+	cpu-supply = <&vdd_cpu_lit_s0>;
+};
+
+&cpu_b0 {
+	cpu-supply = <&vdd_cpu_big_s0>;
+};
+
+/* The repository DDR binary has been tested through kernel entry. */
+&dmc {
+	status = "okay";
+};
+
+&dfi {
+	status = "okay";
+};
+
+&csi2_dphy0_hw {
+	status = "disabled";
+};
+
+&csi2_dphy1_hw {
+	status = "disabled";
+};
+
+&pinctrl {
+	evb1 {
+		evb1_pmic_int: pmic-int {
+			rockchip,pins = <0 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		evb1_usba_pwren: usba-pwren {
+			rockchip,pins = <0 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&rng {
+	status = "okay";
+};
+
+&saradc {
+	vref-supply = <&vccio_1v8_s0>;
+	status = "okay";
+};
+
+&sdhci {
+	bus-width = <8>;
+	max-frequency = <200000000>;
+	cap-mmc-highspeed;
+	mmc-hs400-1_8v;
+	mmc-hs400-enhanced-strobe;
+	no-sdio;
+	no-sd;
+	non-removable;
+	vmmc-supply = <&vcc_3v3_s0>;
+	vqmmc-supply = <&vccio_1v8_s0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&emmc_bus8_pins &emmc_clk_pins &emmc_cmd_pins &emmc_strb_pins>;
+	status = "okay";
+};
+
+&tsadc {
+	status = "okay";
+};
+
+/* UART0_M0 belongs to the FIQ debugger from rk3572-linux.dtsi. */
+&uart0 {
+	status = "disabled";
+};
+
+&u2phy0 {
+	orientation-switch;
+	status = "okay";
+};
+
+&u2phy0_otg {
+	rockchip,typec-vbus-det;
+	status = "okay";
+};
+
+&u2phy1 {
+	status = "okay";
+};
+
+&u2phy1_otg {
+	/*
+	 * Host-only USB-A: Rockchip USB2 PHY turns on phy-supply with the PHY.
+	 * vbus-supply alone needs set_mode(HOST); use phy-supply like EVB.
+	 */
+	phy-supply = <&vcc5v0_usba>;
+	vbus-supply = <&vcc5v0_usba>;
+	status = "okay";
+};
+
+&usb_drd0_dwc3 {
+	maximum-speed = "super-speed";
+	status = "okay";
+};
+
+&usb_drd1_dwc3 {
+	dr_mode = "host";
+	maximum-speed = "super-speed";
+	snps,dis_u2_susphy_quirk;
+	snps,usb2-lpm-disable;
+	status = "okay";
+};

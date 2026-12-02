@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Baicai RK3572 board.
+ * Wiring based on RK3572_Schematic1; includes rk3572-evb1-v10-linux.dtsi.
+ */
+
+/dts-v1/;
+
+#include "rk3572-evb1-v10-linux.dtsi"
+
+/ {
+	model = "Baicai RK3572";
+	compatible = "baicai,rk3572", "rockchip,rk3572";
+};

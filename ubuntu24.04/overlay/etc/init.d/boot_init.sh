@@ -1,299 +1,60 @@
 #!/bin/bash -e
 
 ### BEGIN INIT INFO
-# Provides:          LubanCat
+# Provides:          baicai
 # Required-Start:
 # Required-Stop:
 # Default-Start:
 # Default-Stop:
 # Short-Description:
-# Description:       This script initializes custom services or configurations at boot time.
+# Description:       First-boot DTB selection for Baicai boards (one per SoC).
 ### END INIT INFO
 
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 board_info() {
-	if [[ "$2" == "rk3128" ]]; then
-		case $1 in
-			0000)
-				BOARD_NAME='LubanCat-0H'
-				BOARD_DTB='rk3128-lubancat-0h.dtb'
-				BOARD_uEnv='uEnvLubanCat0H.txt'
-				;;
-			*)
-				echo "Device ID Error !!!"
-				BOARD_NAME='LubanCat-RK3128'
-				BOARD_DTB='rk3128-lubancat-generic.dtb'
-				BOARD_uEnv='uEnvLubanCat.txt'
-				;;
-		esac
-	elif [[ "$2" == "rk3562" ]]; then
-		case $1 in
-			0000)
-				BOARD_NAME='LubanCat-1HS'
-				BOARD_DTB='rk3562-lubancat-1hs.dtb'
-				BOARD_uEnv='uEnvLubanCat1HS.txt'
-				;;
-			0007)
-				BOARD_NAME='LubanCat-1HS-test'
-				BOARD_DTB='rk3562-lubancat-1hs-test.dtb'
-				BOARD_uEnv='uEnvLubanCat1HS-test.txt'
-				;;
-			0100)
-				BOARD_NAME='LubanCat-1HSI'
-				BOARD_DTB='rk3562-lubancat-1hs.dtb'
-				BOARD_uEnv='uEnvLubanCat1HS.txt'
-				;;
-			0107)
-				BOARD_NAME='LubanCat-1HS-test'
-				BOARD_DTB='rk3562-lubancat-1hs-test.dtb'
-				BOARD_uEnv='uEnvLubanCat1HS-test.txt'
-				;;
-			*)
-				echo "Device ID Error !!!"
-				BOARD_NAME='LubanCat-RK3562'
-				BOARD_DTB='rk3562-lubancat-generic.dtb'
-				BOARD_uEnv='uEnvLubanCat.txt'
-				;;
-		esac
-	elif [[ "$2" == "rk3566" ||  "$2" == "rk3568" ]]; then
-		case $1 in
-			0000)
-				BOARD_NAME='LubanCat-1'
-				BOARD_DTB='rk3566-lubancat-1.dtb'
-				BOARD_uEnv='uEnvLubanCat1.txt'
-				;;
-			0001)
-				BOARD_NAME='LubanCat-1IOF'
-				BOARD_DTB='rk3566-lubancat-1io.dtb'
-				BOARD_uEnv='uEnvLubanCat1IO.txt'
-				;;
-			0002)
-				BOARD_NAME='LubanCat-1IOB'
-				BOARD_DTB='rk3566-lubancat-1io.dtb'
-				BOARD_uEnv='uEnvLubanCat1IO.txt'
-				;;
-			0007)
-				BOARD_NAME='LubanCat-1IO-test'
-				BOARD_DTB='rk3566-lubancat-1io-test.dtb'
-				BOARD_uEnv='uEnvLubanCat1IO-test.txt'
-				;;
-			0100)
-				BOARD_NAME='LubanCat-1N'
-				BOARD_DTB='rk3566-lubancat-1n.dtb'
-				BOARD_uEnv='uEnvLubanCat1N.txt'
-				;;
-			0102)
-				BOARD_NAME='LubanCat-2IOBI'
-				BOARD_DTB='rk3568-lubancat-2io.dtb'
-				BOARD_uEnv='uEnvLubanCat2IO.txt'
-				;;
-			0200)
-				BOARD_NAME='LubanCat-0N'
-				BOARD_DTB='rk3566-lubancat-0.dtb'
-				BOARD_uEnv='uEnvLubanCatZN.txt'
-				;;
-			0201)
-				BOARD_NAME='LubanCat-1H'
-				BOARD_DTB='rk3566-lubancat-1h.dtb'
-				BOARD_uEnv='uEnvLubanCat1H.txt'
-				;;
-			0300)
-				BOARD_NAME='LubanCat-0W'
-				BOARD_DTB='rk3566-lubancat-0.dtb'
-				BOARD_uEnv='uEnvLubanCatZW.txt'
-				;;
-			0304)
-				BOARD_NAME='LubanCat-CM4'
-				BOARD_DTB='rk3566-lubancat-cm4.dtb'
-				BOARD_uEnv='uEnvLubanCatCM4.txt'
-				;;
-			0400)
-				BOARD_NAME='LubanCat-2'
-				BOARD_DTB='rk3568-lubancat-2.dtb'
-				BOARD_uEnv='uEnvLubanCat2.txt'
-				;;
-			0402)
-				BOARD_NAME='LubanCat-2 v1'
-				BOARD_DTB='rk3568-lubancat-2-v1.dtb'
-				BOARD_uEnv='uEnvLubanCat2-V1.txt'
-				;;
-			0403)
-				BOARD_NAME='LubanCat-2 v2'
-				BOARD_DTB='rk3568-lubancat-2-v2.dtb'
-				BOARD_uEnv='uEnvLubanCat2-V2.txt'
-				;;
-			0404)
-				BOARD_NAME='LubanCat-2 v3'
-				BOARD_DTB='rk3568-lubancat-2-v3.dtb'
-				BOARD_uEnv='uEnvLubanCat2-V3.txt'
-				;;
-			0500 |\
-			0600)
-				BOARD_NAME='LubanCat-2N'
-				BOARD_DTB='rk3568-lubancat-2n.dtb'
-				BOARD_uEnv='uEnvLubanCat2N.txt'
-				;;
-			0501)
-				BOARD_NAME='LubanCat-2N v2'
-				BOARD_DTB='rk3568-lubancat-2n-v2.dtb'
-				BOARD_uEnv='uEnvLubanCat2N-V2.txt'
-				;;
-			0502)
-				BOARD_NAME='LubanCat-2N v3'
-				BOARD_DTB='rk3568-lubancat-2n-v3.dtb'
-				BOARD_uEnv='uEnvLubanCat2N-V3.txt'
-				;;
-			0601)
-				BOARD_NAME='LubanCat-2H'
-				BOARD_DTB='rk3568-lubancat-2h.dtb'
-				BOARD_uEnv='uEnvLubanCat2H.txt'
-				;;
-			0700)
-				BOARD_NAME='LubanCat-2IOF'
-				BOARD_DTB='rk3568-lubancat-2io.dtb'
-				BOARD_uEnv='uEnvLubanCat2IO.txt'
-				;;
-			0701)
-				BOARD_NAME='LubanCat-2IOB'
-				BOARD_DTB='rk3568-lubancat-2io.dtb'
-				BOARD_uEnv='uEnvLubanCat2IO.txt'
-				;;
-			*)
-				echo "Device ID Error !!!"
-				BOARD_NAME='LubanCat-RK356X'
-				BOARD_DTB='rk356x-lubancat-generic.dtb'
-				BOARD_uEnv='uEnvLubanCat.txt'
-				;;
-		esac
-	elif [[ "$2" == "rk3576" ]]; then
-			case $1 in
-			0000)
-				BOARD_NAME='LubanCat-3'
-				BOARD_DTB='rk3576-lubancat-3.dtb'
-				BOARD_uEnv='uEnvLubanCat3.txt'
-				;;
-			0001)
-				BOARD_NAME='LubanCat-3IO'
-				BOARD_DTB='rk3576-lubancat-3io.dtb'
-				BOARD_uEnv='uEnvLubanCat3IO.txt'
-				;;
-			*)
-				echo "Device ID Error !!!"
-				BOARD_NAME='LubanCat-RK3576'
-				BOARD_DTB='rk3576-lubancat-generic.dtb'
-				BOARD_uEnv='uEnvLubanCat.txt'
-				;;
-		esac
-	elif [[ "$2" == "rk3588" ||  "$2" == "rk3588s" ]]; then
-			case $1 in
-			0101)
-				BOARD_NAME='LubanCat-4'
-				BOARD_DTB='rk3588s-lubancat-4.dtb'
-				BOARD_uEnv='uEnvLubanCat4.txt'
-				;;
-			0102)
-				BOARD_NAME='LubanCat-4 v1'
-				BOARD_DTB='rk3588s-lubancat-4-v1.dtb'
-				BOARD_uEnv='uEnvLubanCat4-V1.txt'
-				;;
-			0201)
-				BOARD_NAME='LubanCat-4IOF'
-				BOARD_DTB='rk3588s-lubancat-4io.dtb'
-				BOARD_uEnv='uEnvLubanCat4IO.txt'
-				;;
-			0301)
-				BOARD_NAME='LubanCat-4IOB'
-				BOARD_DTB='rk3588s-lubancat-4io.dtb'
-				BOARD_uEnv='uEnvLubanCat4IO.txt'
-				;;
-			0401)
-				BOARD_NAME='LubanCat-5'
-				BOARD_DTB='rk3588-lubancat-5.dtb'
-				BOARD_uEnv='uEnvLubanCat5.txt'
-				;;
-			0402)
-				BOARD_NAME='LubanCat-5 v2'
-				BOARD_DTB='rk3588-lubancat-5-v2.dtb'
-				BOARD_uEnv='uEnvLubanCat5-V2.txt'
-				;;
-			0501)
-				BOARD_NAME='LubanCat-5IOF'
-				BOARD_DTB='rk3588-lubancat-5io.dtb'
-				BOARD_uEnv='uEnvLubanCat5IO.txt'
-				;;
-			0601)
-				BOARD_NAME='LubanCat-5IOB'
-				BOARD_DTB='rk3588-lubancat-5io.dtb'
-				BOARD_uEnv='uEnvLubanCat5IO.txt'
-				;;
-			0701)
-				BOARD_NAME='LubanCat-5IOBI'
-				BOARD_DTB='rk3588-lubancat-5ioi.dtb'
-				BOARD_uEnv='uEnvLubanCat5IO.txt'
-				;;
-			*)
-				echo "Device ID Error !!!"
-				BOARD_NAME='LubanCat-RK3588'
-				BOARD_DTB='rk3588-lubancat-generic.dtb'
-				BOARD_uEnv='uEnvLubanCat.txt'
-				;;
-		esac
-	fi
+	SOC_type=$(tr '\0' '\n' < /proc/device-tree/compatible | sed -n 's/^rockchip,//p' | head -n1)
+	echo "SOC_type:$SOC_type"
 
-	echo "BOARD_NAME:"$BOARD_NAME
-	echo "BOARD_DTB:"$BOARD_DTB
-	echo "BOARD_uEnv:"$BOARD_uEnv
+	case "$SOC_type" in
+		rk3562)
+			BOARD_NAME='Baicai RK3562'
+			BOARD_DTB='rk3562-baicai.dtb'
+			;;
+		rk3566)
+			BOARD_NAME='Baicai RK3566'
+			BOARD_DTB='rk3566-baicai.dtb'
+			;;
+		rk3568)
+			BOARD_NAME='Baicai RK3568'
+			BOARD_DTB='rk3568-baicai.dtb'
+			;;
+		rk3572)
+			BOARD_NAME='Baicai RK3572'
+			BOARD_DTB='rk3572-baicai.dtb'
+			;;
+		rk3576)
+			BOARD_NAME='Baicai RK3576'
+			BOARD_DTB='rk3576-baicai.dtb'
+			;;
+		rk3588|rk3588s)
+			BOARD_NAME='Baicai RK3588'
+			BOARD_DTB='rk3588-baicai.dtb'
+			;;
+		*)
+			echo "Unsupported SoC compatible: $SOC_type"
+			BOARD_NAME='Baicai'
+			BOARD_DTB=''
+			;;
+	esac
+
+	BOARD_uEnv='uEnv.txt'
+	echo "BOARD_NAME:$BOARD_NAME"
+	echo "BOARD_DTB:$BOARD_DTB"
+	echo "BOARD_uEnv:$BOARD_uEnv"
 }
 
-# voltage_scale
-# 1.7578125 1.8v/10bit
-# 3.222656250 3.3v/10bit
-# 0.439453125 1.8v/12bit
-# 0.8056640625 3.3v/12bit
-get_index(){
-
-	ADC_RAW=$(cat /sys/bus/iio/devices/iio\:device0/in_voltage${1}_raw)
-	echo ADC_CH:$1 ADC_RAW:$ADC_RAW
-	INDEX=0xff
-
-	if [ $(echo "$ADC_voltage_scale > 1 "|bc) -eq 1 ] ; then
-		declare -a ADC_INDEX=(229 344 460 595 732 858 975 1024)
-	else
-		declare -a ADC_INDEX=(916 1376 1840 2380 2928 3432 3900 4096)
-	fi
-
-	for i in 00 01 02 03 04 05 06 07; do
-		if [ $ADC_RAW -lt ${ADC_INDEX[$i]} ]; then
-			INDEX=$i
-			break
-		fi
-	done
-}
-
-board_id() {
-	ADC_voltage_scale=$(cat /sys/bus/iio/devices/iio\:device0/in_voltage_scale)
-	echo "ADC_voltage_scale:"$ADC_voltage_scale
-
-	SOC_type=$(cat /proc/device-tree/compatible | cut -d,  -f 3 | sed 's/\x0//g')
-	echo "SOC_type:"$SOC_type
-
-	if [[ "$SOC_type" == "rk3128" ]]; then
-		get_index 0; ADC_INDEX_H=$INDEX
-		get_index 2; ADC_INDEX_L=$INDEX
-	else
-		get_index 2; ADC_INDEX_H=$INDEX
-		get_index 3; ADC_INDEX_L=$INDEX
-	fi
-
-	BOARD_ID=$ADC_INDEX_H$ADC_INDEX_L
-	echo "BOARD_ID:"$BOARD_ID
-}
-
-board_id
-board_info ${BOARD_ID} ${SOC_type}
-
-# first boot configure
+board_info
 
 until [ -e "/dev/disk/by-partlabel/boot" ]
 do
@@ -325,15 +86,16 @@ if [ ! -e "/boot/boot_init" ] ; then
 		apt install -fy --allow-downgrades /boot/kerneldeb/* || true
 		apt-mark hold linux-headers-$(uname -r) linux-image-$(uname -r) || true
 
-		# Custom board packages explicitly select their DTB and boot config.
-		if [ ! -s /boot/rockchip-board ]; then
-			ln -sf dtb/$BOARD_DTB /boot/rk-kernel.dtb
-			ln -sf $BOARD_uEnv /boot/uEnv/uEnv.txt
+		if [ ! -s /boot/rockchip-board ] && [ -n "$BOARD_DTB" ]; then
+			ln -sf "dtb/$BOARD_DTB" /boot/rk-kernel.dtb
+			if [ -e "/boot/uEnv/$BOARD_uEnv" ]; then
+				ln -sf "$BOARD_uEnv" /boot/uEnv/uEnv.txt
+			fi
 		fi
 
 		touch /boot/boot_init
 		rm -f /boot/kerneldeb/*
-		cp -f /boot/logo_kernel.bmp /boot/logo.bmp
+		cp -f /boot/logo_kernel.bmp /boot/logo.bmp 2>/dev/null || true
 		reboot
 	else
 		echo "PARTLABEL=oem  /oem  ext2  defaults  0 2" >> /etc/fstab

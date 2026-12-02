@@ -93,8 +93,8 @@ if RK_ROOTFS_SYSTEM_UBUNTU || RK_ROOTFS_SYSTEM_BUILDROOT
 
 config RK_PACKAGE_NAME
 	string "update image package name"
-	default "lubancat-${RK_CHIP}-${RK_UBUNTU_NUMBER}-${RK_ROOTFS_TARGET}-$(date +%Y%m%d)" if RK_ROOTFS_SYSTEM_UBUNTU
-	default "lubancat-${RK_CHIP}-buildroot-$(date +%Y%m%d)" if RK_ROOTFS_SYSTEM_BUILDROOT
+	default "baicai-${RK_CHIP}-${RK_UBUNTU_NUMBER}-${RK_ROOTFS_TARGET}-$(date +%Y%m%d)" if RK_ROOTFS_SYSTEM_UBUNTU
+	default "baicai-${RK_CHIP}-buildroot-$(date +%Y%m%d)" if RK_ROOTFS_SYSTEM_BUILDROOT
 
 endif
 

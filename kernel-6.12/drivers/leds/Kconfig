@@ -627,6 +627,19 @@ config LEDS_PWM
 	help
 	  This option enables support for pwm driven LEDs
 
+config LEDS_WS2812_ROCKCHIP_PWM
+	tristate "WS2812 LED support via Rockchip PWM wave generator"
+	depends on LEDS_CLASS
+	depends on LEDS_CLASS_MULTICOLOR
+	depends on PWM
+	depends on PWM_ROCKCHIP
+	help
+	  This option enables support for WS2812/NeoPixel addressable RGB LEDs
+	  driven by the Rockchip PWM v4 hardware wave generator.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called leds-ws2812-rockchip-pwm.
+
 config LEDS_REGULATOR
 	tristate "REGULATOR driven LED support"
 	depends on LEDS_CLASS

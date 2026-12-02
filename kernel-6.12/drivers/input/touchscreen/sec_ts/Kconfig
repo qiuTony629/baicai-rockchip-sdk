@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config TOUCHSCREEN_SEC_TS
+	tristate "Samsung SEC_TS (S6D6FT0) touchscreen"
+	depends on I2C
+	depends on OF
+	help
+	  Say Y here to enable the Samsung Electronics SEC_TS controller
+	  used on the Meizu E3 panel (S6D6FT0 firmware).
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called sec_ts.

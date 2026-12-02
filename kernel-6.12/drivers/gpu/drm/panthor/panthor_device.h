@@ -17,6 +17,10 @@
 #include <drm/gpu_scheduler.h>
 #include <drm/panthor_drm.h>
 
+#if IS_ENABLED(CONFIG_ROCKCHIP_OPP)
+#include <soc/rockchip/rockchip_opp_select.h>
+#endif
+
 struct panthor_csf;
 struct panthor_csf_ctx;
 struct panthor_device;
@@ -100,14 +104,20 @@ struct panthor_device {
 
 	/** @clks: GPU clocks. */
 	struct {
-		/** @core: Core clock. */
+		/** @core: Core clock (panthor "core" or Rockchip "clk_mali"). */
 		struct clk *core;
 
-		/** @stacks: Stacks clock. This clock is optional. */
+		/** @stacks: Stacks clock. Optional ("stacks" / "clk_gpu_stacks"). */
 		struct clk *stacks;
 
-		/** @coregroup: Core group clock. This clock is optional. */
+		/** @coregroup: Core group clock. Optional ("coregroup" / "clk_gpu_coregroup"). */
 		struct clk *coregroup;
+
+		/**
+		 * @gpu: Rockchip cru CLK_GPU gate. Optional ("clk_gpu").
+		 * Proprietary kbase enables this as the 4th clock by index.
+		 */
+		struct clk *gpu;
 	} clks;
 
 	/** @coherent: True if the CPU/GPU are memory coherent. */
@@ -133,6 +143,19 @@ struct panthor_device {
 
 	/** @devfreq: Device frequency scaling management data. */
 	struct panthor_devfreq *devfreq;
+
+#if IS_ENABLED(CONFIG_ROCKCHIP_OPP)
+	/**
+	 * @opp_info: Rockchip OPP/PVTPLL/read-margin state.
+	 *
+	 * Vendor kbase uses rockchip_init_opp_table() for Mali; without this
+	 * panthor's generic OPP path skips GRF read-margin and PVTPLL setup
+	 * required on RK3572/RK3588.
+	 */
+	struct rockchip_opp_info opp_info;
+	/** @rockchip_opp: True when Rockchip OPP helpers are active. */
+	bool rockchip_opp;
+#endif
 
 	/** @unplug: Device unplug related fields. */
 	struct {

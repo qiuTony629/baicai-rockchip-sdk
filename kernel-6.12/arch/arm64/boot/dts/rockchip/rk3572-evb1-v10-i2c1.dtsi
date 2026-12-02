@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* Board1 pages 2, 9, 11, 15 and 20. I2C1 enabled at the user's request. */
+
+#include <dt-bindings/usb/pd.h>
+
+/ {
+	/* Samsung SDI INR21700-40T, one cell, standard charge (not 6 A fast charge). */
+	bat: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion";
+		charge-full-design-microamp-hours = <4000000>;
+		voltage-min-design-microvolt = <2500000>;
+		voltage-max-design-microvolt = <4200000>;
+		constant-charge-current-max-microamp = <2000000>;
+		constant-charge-voltage-max-microvolt = <4200000>;
+		precharge-current-microamp = <400000>;
+		charge-term-current-microamp = <200000>;
+		re-charge-voltage-microvolt = <4000000>;
+		ambient-celsius = <0 45>;
+		operating-range-celsius = <(-20) 60>;
+	};
+
+	es8388_sound: es8388-sound {
+		compatible = "rockchip,multicodecs-card";
+		rockchip,card-name = "rk3572-es8388";
+		rockchip,format = "i2s";
+		rockchip,mclk-fs = <256>;
+		rockchip,cpu = <&sai1>;
+		rockchip,codec = <&es8388>;
+		hp-det-gpio = <&gpio0 RK_PB3 GPIO_ACTIVE_LOW>;
+		io-channels = <&saradc 3>;
+		io-channel-names = "adc-detect";
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+		spk-con-gpio = <&gpio2 RK_PB5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_hp_det &evb1_spk_enable>;
+		rockchip,audio-routing =
+			"Headphone", "LOUT1",
+			"Headphone", "ROUT1",
+			"Headphone", "Headphone Power",
+			"Speaker", "LOUT2",
+			"Speaker", "ROUT2",
+			"Speaker", "Speaker Power",
+			"LINPUT1", "Headset Mic",
+			"RINPUT1", "Headset Mic",
+			"LINPUT2", "Main Mic",
+			"RINPUT2", "Main Mic";
+		status = "okay";
+		play-pause-key {
+			label = "playpause";
+			linux,code = <KEY_PLAYPAUSE>;
+			press-threshold-microvolt = <2000>;
+		};
+	};
+};
+
+&i2c1 {
+	clock-frequency = <100000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1m1_xfer_pins>;
+	status = "okay";
+
+	/* CE is pulled high by R69; U18 provides the codec's 1.8 V side. */
+	es8388: audio-codec@11 {
+		compatible = "everest,es8388";
+		reg = <0x11>;
+		#sound-dai-cells = <0>;
+		clocks = <&mclkout_sai1>;
+		assigned-clocks = <&mclkout_sai1>;
+		assigned-clock-rates = <12288000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sai1m0_mclk_pins>;
+		DVDD-supply = <&vccio_1v8_s0>;
+		PVDD-supply = <&vccio_1v8_s0>;
+		AVDD-supply = <&vcc_3v3_s0>;
+		HPVDD-supply = <&vcc_3v3_s0>;
+		status = "okay";
+	};
+
+	/*
+	 * U-charger is SY6970 at 0x6a (PN=1), not SGM41542 at 0x3b.
+	 * SYS_MIN max is 3.7 V; NVDC SYS = max(SYS_MIN, VBAT) with VBUS,
+	 * and follows VBAT with no adapter. Cannot hold a fixed 3.8 V rail.
+	 */
+	sy6970: charger@6a {
+		compatible = "sy,sy6970";
+		reg = <0x6a>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PD0 IRQ_TYPE_EDGE_FALLING>;
+		/* Pin 8 OTG: boost needs this high AND REG03[5]=1. */
+		otg-mode-en-gpios = <&gpio0 RK_PC7 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_charger_int &evb1_charger_otg_en>;
+		monitored-battery = <&bat>;
+		/*
+		 * Do NOT add ti,usb-charger-detection = <&usbc0> here: that phandle
+		 * plus usbc0's vbus-supply = <&vbus5v0_typec> forms a probe cycle
+		 * (charger waits for TCPC, TCPC waits for OTG regulator). HUSB311
+		 * then stays deferred and /sys/class/typec stays empty.
+		 */
+		ti,battery-regulation-voltage = <4192000>;
+		ti,charge-current = <2984000>;
+		ti,termination-current = <192000>;
+		ti,precharge-current = <384000>;
+		ti,minimum-sys-voltage = <3700000>;
+		ti,boost-voltage = <4998000>;
+		/* OTG VBUS for Type-C host / U-disk; SY6970 boost steps include 1.2 A. */
+		ti,boost-max-current = <1200000>;
+		status = "okay";
+
+		/*
+		 * TCPM enables this → SY6970 OTG boost (ti,boost-voltage). No
+		 * regulator-min/max-microvolt: apply_uV would call set_voltage
+		 * at probe, and bq25890 vbus ops are enable-only → -EINVAL.
+		 */
+		vbus5v0_typec: usb-otg-vbus {
+			regulator-name = "vbus5v0_typec";
+		};
+	};
+
+	usbc0: typec@4e {
+		compatible = "hynetek,husb311";
+		reg = <0x4e>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PC2 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_usbcc_int>;
+		/* TCPM set_vbus → enable SY6970 OTG boost → Type-C VBUS 5 V for U-disk. */
+		vbus-supply = <&vbus5v0_typec>;
+		status = "okay";
+
+		usb_con: connector {
+			compatible = "usb-c-connector";
+			label = "USB-C";
+			data-role = "dual";
+			power-role = "dual";
+			/* Prefer charge; U-disk (Rd only) still forces source + OTG 5 V. */
+			try-power-role = "sink";
+			usb-role-switch = <&usb_drd0_dwc3>;
+			orientation-switch = <&usb3_switch &u2phy0>;
+			sink-pdos =
+				<PDO_FIXED(5000, 3000, PDO_FIXED_DATA_SWAP | PDO_FIXED_USB_COMM | PDO_FIXED_DUAL_ROLE)
+				 PDO_FIXED(9000, 3000, PDO_FIXED_USB_COMM)>;
+			source-pdos =
+				<PDO_FIXED(5000, 1200, PDO_FIXED_DATA_SWAP | PDO_FIXED_USB_COMM | PDO_FIXED_DUAL_ROLE)>;
+			op-sink-microwatt = <27000000>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+				port@1 {
+					reg = <1>;
+					usbc0_ss: endpoint {
+						remote-endpoint = <&usb3_mux_in>;
+					};
+				};
+			};
+		};
+	};
+
+	hym8563: rtc@51 {
+		compatible = "haoyu,hym8563";
+		reg = <0x51>;
+		#clock-cells = <0>;
+		clock-output-names = "hym8563";
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PA6 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_rtc_int &clk_32k_pins>;
+		wakeup-source;
+		status = "okay";
+	};
+
+	/*
+	 * U5=CW2217, R40=0.002 ohm; this BSP uses mOhm * 1000.
+	 * User-approved temporary profile: Rockchip CW221X driver default,
+	 * config_profile_info, NOT calibrated for the Samsung INR21700-40T.
+	 * https://github.com/rockchip-linux/kernel/blob/develop-6.1/drivers/power/supply/cw221x_battery.c
+	 * Do not use its SOC/current/temperature as calibrated protection data.
+	 */
+	cw2217: fuel-gauge@64 {
+		compatible = "cellwise,cw221X";
+		reg = <0x64>;
+		cw,user_rsense = <2000>;
+		cellwise,profile-unverified;
+		cellwise,battery-profile = [
+			5a 00 00 00 00 00 00 00 a0 b2
+			c2 ca c2 bd 9c 5c 38 ff ff c4
+			86 74 60 55 4f 4d 4b 80 c0 db
+			cd d0 ce d2 d3 d2 d0 ce c3 d5
+			b9 c9 c5 a3 92 8a 80 72 63 62
+			74 90 a6 7e 5f 48 80 00 ab 10
+			00 a1 fb 00 00 00 64 1e b1 04
+			00 00 00 00 00 00 00 00 00 4d
+		];
+		cellwise,design-capacity-microamp-hours = <4000000>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PA7 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_gauge_int>;
+		status = "okay";
+	};
+};
+
+&pinctrl {
+	evb1-i2c1 {
+		evb1_rtc_int: rtc-int {
+			rockchip,pins = <0 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		evb1_gauge_int: gauge-int {
+			rockchip,pins = <0 RK_PA7 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		evb1_usbcc_int: usbcc-int {
+			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		evb1_charger_int: charger-int {
+			rockchip,pins = <0 RK_PD0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		evb1_charger_otg_en: charger-otg-en {
+			rockchip,pins = <0 RK_PC7 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		evb1_hp_det: hp-det {
+			rockchip,pins = <0 RK_PB3 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+
+		evb1_spk_enable: spk-enable {
+			rockchip,pins = <2 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&sai1 {
+	/* U15 DSDIN is SDO2; ASDOUT is SDI3, not the EVB's SDI0. */
+	rockchip,sai-tx-route = <2 1 0 3>;
+	rockchip,sai-rx-route = <3 1 2 0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai1m0_lrck_pins
+		     &sai1m0_sclk_pins &sai1m0_sdo2_pins &sai1m0_sdi3_pins>;
+	status = "okay";
+};
+
+&usb_drd0_dwc3 {
+	dr_mode = "otg";
+	usb-role-switch;
+	/* Role comes from connector usb-role-switch = <&usb_drd0_dwc3>. */
+};

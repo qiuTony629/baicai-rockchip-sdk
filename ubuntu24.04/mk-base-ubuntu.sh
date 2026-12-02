@@ -78,8 +78,8 @@ trap finish ERR
 if [ "$TARGET" = kde ]; then
     sudo install -D -m 0755 overlay/usr/local/sbin/install-kde-desktop \
         "$TARGET_ROOTFS_DIR/usr/local/sbin/install-kde-desktop"
-    sudo install -D -m 0644 overlay/usr/local/share/lubancat/kde-packages.list \
-        "$TARGET_ROOTFS_DIR/usr/local/share/lubancat/kde-packages.list"
+    sudo install -D -m 0644 overlay/usr/local/share/baicai/kde-packages.list \
+        "$TARGET_ROOTFS_DIR/usr/local/share/baicai/kde-packages.list"
 fi
 
 echo -e "\033[47;36m Change root.................... \033[0m"
@@ -113,10 +113,14 @@ fi
 
 \${APT_INSTALL} ttf-wqy-zenhei xfonts-intl-chinese
 
-python3 -m venv --system-site-packages /opt/lubancat-python
-/opt/lubancat-python/bin/pip install python-periphery Adafruit-Blinka -i https://mirrors.aliyun.com/pypi/simple/
+# Mesa is the GPU userspace for Panfrost/Panthor (no proprietary libmali).
+\${APT_INSTALL} libegl-mesa0 libgles2 libgbm1 libgl1-mesa-dri \
+    mesa-vulkan-drivers mesa-utils libglx-mesa0
 
-HOST=lubancat
+python3 -m venv --system-site-packages /opt/baicai-python
+/opt/baicai-python/bin/pip install python-periphery Adafruit-Blinka -i https://mirrors.aliyun.com/pypi/simple/
+
+HOST=baicai
 
 # Create User
 useradd -G sudo -m -s /bin/bash cat
@@ -126,6 +130,7 @@ temppwd
 IEOF
 gpasswd -a cat video
 gpasswd -a cat audio
+gpasswd -a cat render
 passwd root <<IEOF
 root
 root
@@ -135,8 +140,8 @@ IEOF
 sed -i '/pam_securetty.so/s/^/# /g' /etc/pam.d/login
 
 # hostname
-echo lubancat > /etc/hostname
-printf "127.0.0.1 localhost\n127.0.1.1 lubancat\n::1 localhost ip6-localhost ip6-loopback\n" > /etc/hosts
+echo baicai > /etc/hostname
+printf "127.0.0.1 localhost\n127.0.1.1 baicai\n::1 localhost ip6-localhost ip6-loopback\n" > /etc/hosts
 
 # set localtime
 ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
@@ -161,8 +166,8 @@ sed -i 's/#LogTarget=journal-or-kmsg/LogTarget=journal/' \
   /etc/systemd/system.conf
 
 # Board development account: preserve the SDK's passwordless sudo policy.
-printf '%%sudo ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/010-lubancat
-chmod 0440 /etc/sudoers.d/010-lubancat
+printf '%%sudo ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/010-baicai
+chmod 0440 /etc/sudoers.d/010-baicai
 visudo -cf /etc/sudoers
 
 rm -f /usr/sbin/policy-rc.d

@@ -1,0 +1,21 @@
+# RK_BUILDROOT is not set
+# RK_YOCTO is not set
+RK_ROOTFS_SYSTEM_UBUNTU=y
+RK_ROOTFS_TARGET_KDE=y
+RK_ROOTFS_IMAGE="ubuntu-${RK_UBUNTU_VERSION}-${RK_CHIP}-${RK_ROOTFS_TARGET}-rootfs.img"
+# RK_WIFIBT is not set
+RK_UBOOT_CFG="rk3572"
+RK_UBOOT_INI="RK3572MINIALL.ini"
+# RK_UBOOT_SPL is not set
+RK_KERNEL_PREFERRED="6.12"
+RK_KERNEL_CFG="rockchip_linux_defconfig"
+RK_KERNEL_CFG_FRAGMENTS="baicai-panthor.config baicai-rk3572-board.config"
+RK_KERNEL_DTS_NAME="rk3572-baicai"
+RK_KERNEL_EXTBOOT=y
+# RK_RECOVERY is not set
+RK_EXTRA_PARTITION_NUM=0
+RK_PARAMETER="parameter-extboot.txt"
+RK_USE_FIT_IMG=y
+RK_PACKAGE_FILE_CUSTOM=y
+RK_PACKAGE_FILE="package-file-extboot"
+RK_PACKAGE_NAME="baicai-${RK_CHIP}-${RK_UBUNTU_NUMBER}-${RK_ROOTFS_TARGET}-$(date +%Y%m%d)"

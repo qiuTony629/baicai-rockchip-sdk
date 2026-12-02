@@ -5445,12 +5445,18 @@
 		};
 
 		gpu: gpu@2d000000 {
-			compatible = "arm,mali-valhall";
+			/*
+			 * Clocks match rockchip-linux develop-6.12 (kbase enables
+			 * all 4 by index). Compatible/IRQ names also work for
+			 * panthor (lowercase byname); panthor_device.c accepts
+			 * both panthor and Rockchip clock-names.
+			 */
+			compatible = "arm,mali-valhall-csf", "arm,mali-valhall";
 			reg = <0x0 0x2d000000 0x0 0x200000>;
 			interrupts = <GIC_SPI 334 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 332 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 333 IRQ_TYPE_LEVEL_HIGH>;
-			interrupt-names = "GPU", "MMU", "JOB";
+			interrupt-names = "gpu", "mmu", "job";
 
 			clocks = <&scmi_clk CLK_GPU>, <&cru CLK_GPU_COREGROUP>,
 				 <&cru CLK_GPU_STACKS>, <&cru CLK_GPU>;

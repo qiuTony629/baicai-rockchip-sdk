@@ -6,60 +6,17 @@
 # Default-Start:
 # Default-Stop:
 # Short-Description:
-# Description:       Setup rockchip platform environment
+# Description:       Setup rockchip platform environment (Baicai / Mesa)
 ### END INIT INFO
 
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-install_packages() {
+install_board_extras() {
     case $1 in
-        rk3288)
-		MALI=midgard-t76x-r18p0-r0p0
-		ISP=rkisp
-		# 3288w
-		cat /sys/devices/platform/*gpu/gpuinfo | grep -q r1p0 && \
-		MALI=midgard-t76x-r18p0-r1p0
+        rk3568|rk3566|rk3562|rk3572|rk3576|rk3588|rk3588s)
+		[ -e /usr/lib/aarch64-linux-gnu/ ] && [ -f /rknpu2.tar ] && tar xvf /rknpu2.tar -C /
 		;;
-        rk3399|rk3399pro)
-		MALI=midgard-t86x-r18p0
-		ISP=rkisp
-		;;
-        rk3328)
-		MALI=utgard-450
-		ISP=rkisp
-		;;
-        rk3326|px30)
-		MALI=bifrost-g31-g24p0
-		ISP=rkisp
-		;;
-        rk3128|rk3036)
-		MALI=utgard-400
-		ISP=rkisp
-		;;
-        rk3568|rk3566)
-		MALI=bifrost-g52-g24p0
-		ISP=rkaiq_rk3568
-		[ -e /usr/lib/aarch64-linux-gnu/ ] && tar xvf /rknpu2.tar -C /
-		;;
-        rk3562)
-		MALI=bifrost-g52-g24p0
-		ISP=rkaiq_rk3562
-		[ -e /usr/lib/aarch64-linux-gnu/ ] && tar xvf /rknpu2.tar -C /
-		;;
-        rk3572)
-		MALI=valhall-g310-g29p1
-		ISP=rkaiq_rk3572
-		[ -e /usr/lib/aarch64-linux-gnu/ ] && tar xvf /rknpu2.tar -C /
-		;;
-        rk3576)
-		MALI=bifrost-g52-g24p0
-		ISP=rkaiq_rk3576
-		[ -e /usr/lib/aarch64-linux-gnu/ ] && tar xvf /rknpu2.tar -C /
-		;;
-        rk3588|rk3588s)
-		ISP=rkaiq_rk3588
-		MALI=valhall-g610-g24p0
-		[ -e /usr/lib/aarch64-linux-gnu/ ] && tar xvf /rknpu2.tar -C /
+        rk3399pro)
 		;;
     esac
 }
@@ -125,7 +82,7 @@ if [ ! -e "/usr/local/first_boot_flag" ]; then
     # Force rootfs synced
     mount -o remount,sync /
 
-    install_packages "$chipname" || exit 1
+    install_board_extras "$chipname" || exit 1
 
     if [ -e /usr/bin/gst-launch-1.0 ]; then
         setcap CAP_SYS_ADMIN+ep /usr/bin/gst-launch-1.0
@@ -137,24 +94,8 @@ if [ ! -e "/usr/local/first_boot_flag" ]; then
 
     rm -rf /*.deb /*.tar
 
-    # # The base target does not come with lightdm/rkaiq_3A
-    # if [ -e /etc/gdm3/daemon.conf ]; then
-    #     systemctl restart gdm3.service || true
-    # elif [ -e /etc/lightdm/lightdm.conf ]; then
-    #     systemctl restart lightdm.service || true
-    # fi
-
-    # if [ -e /usr/lib/systemd/system/rkisp_3A.service ]; then
-    #     systemctl restart rkisp_3A.service || true
-    # elif [ -e /usr/lib/systemd/system/rkaiq_3A.service ]; then
-    #     systemctl restart rkaiq_3A.service || true
-    # fi
-
     touch /usr/local/first_boot_flag
 fi
-
-# #usb configfs reset
-# /usr/bin/usbdevice restart
 
 # support power management
 if [ -e "/usr/sbin/pm-suspend" ] && [ -e /etc/Powermanager ]; then

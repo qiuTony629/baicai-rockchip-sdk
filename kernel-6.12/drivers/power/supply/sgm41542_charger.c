@@ -437,6 +437,14 @@ static int sgm4154x_set_chrg_volt(struct sgm4154x_device *sgm, int chrg_volt)
 	reg_val = (chrg_volt - SGM4154x_VREG_V_MIN_uV) / SGM4154x_VREG_V_STEP_uV;
 	if (chrg_volt == 4200 * 1000)
 		reg_val = 0x0b;
+	/* REG04=0x0b is 4.208 V: SGM41542 REG0F[7:6]=10 gives 4.200 V. */
+	if (sgm->device_id == SGM41542_PN_ID) {
+		ret = regmap_update_bits(sgm->regmap, SGM4154x_CHRG_CTRL_f,
+					 SGM4154x_VREG_FT_MASK,
+					 chrg_volt == 4200000 ? SGM4154x_VREG_FT_DN_8mV : 0);
+		if (ret)
+			return ret;
+	}
 	reg_val = reg_val << 3;
 	ret = regmap_update_bits(sgm->regmap,
 				 SGM4154x_CHRG_CTRL_4,
@@ -858,7 +866,7 @@ static int sgm4154x_charger_get_property(struct power_supply *psy,
 		val->intval = sgm->init_data.max_vreg;
 		break;
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX:
-		val->intval = SGM4154x_ICHRG_I_MAX_uA;
+		val->intval = sgm->init_data.max_ichg;
 		break;
 	case POWER_SUPPLY_PROP_INPUT_VOLTAGE_LIMIT:
 		val->intval = 12 * 1000 * 1000;
@@ -1067,6 +1075,10 @@ static int sgm4154x_hw_init(struct sgm4154x_device *sgm)
 	if (!sgm->init_data.max_ichg)
 		sgm->init_data.max_ichg =
 			SGM4154x_ICHRG_I_MAX_uA;
+	/* Bound later USB/IRQ/userspace current requests by the actual cell. */
+	if (bat_info->constant_charge_current_max_ua > 0)
+		sgm->init_data.max_ichg = min(sgm->init_data.max_ichg,
+					    bat_info->constant_charge_current_max_ua);
 
 	if (bat_info->constant_charge_voltage_max_uv)
 		sgm->init_data.max_vreg = bat_info->constant_charge_voltage_max_uv;
@@ -1075,6 +1087,16 @@ static int sgm4154x_hw_init(struct sgm4154x_device *sgm)
 	if (ret)
 		goto err_out;
 
+	/* Program the limits even if VBUS was already present at probe time. */
+	ret = sgm4154x_disable_charger(sgm);
+	if (ret)
+		goto err_out;
+	ret = sgm4154x_set_ichrg_curr(sgm, bat_info->constant_charge_current_max_ua);
+	if (ret)
+		goto err_out;
+	ret = sgm4154x_set_input_curr_lim(sgm, sgm->init_data.ilim);
+	if (ret)
+		goto err_out;
 
 	ret = sgm4154x_set_prechrg_curr(sgm, bat_info->precharge_current_ua);
 	if (ret)
@@ -1136,6 +1158,11 @@ static int sgm4154x_hw_init(struct sgm4154x_device *sgm)
 	ret = sgm4154x_set_recharge_volt(sgm, 200);
 	if (ret)
 		goto err_out;
+	if (chrg_stat & SGM4154x_PG_STAT) {
+		ret = sgm4154x_enable_charger(sgm);
+		if (ret)
+			goto err_out;
+	}
 
 	DBG("ichrg_curr:%d\n"
 	    "prechrg_curr:%d\n"
@@ -1177,6 +1204,8 @@ static int sgm4154x_parse_dt(struct sgm4154x_device *sgm)
 	if (sgm->init_data.ilim > sgm->init_data.max_ilim ||
 	    sgm->init_data.ilim < SGM4154x_IINDPM_I_MIN_uA)
 		return -EINVAL;
+	/* The DT limit is also a ceiling for BC1.2 and userspace requests. */
+	sgm->init_data.max_ilim = sgm->init_data.ilim;
 
 	return 0;
 }

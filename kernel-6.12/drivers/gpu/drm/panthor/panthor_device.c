@@ -5,6 +5,7 @@
 
 #include <linux/clk.h>
 #include <linux/mm.h>
+#include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
@@ -22,25 +23,54 @@
 #include "panthor_regs.h"
 #include "panthor_sched.h"
 
+static struct clk *panthor_clk_get_optional(struct device *dev,
+					    const char *primary,
+					    const char *fallback)
+{
+	struct clk *clk;
+
+	clk = devm_clk_get_optional(dev, primary);
+	if (!IS_ERR_OR_NULL(clk) || IS_ERR(clk) || !fallback)
+		return clk;
+
+	return devm_clk_get_optional(dev, fallback);
+}
+
 static int panthor_clk_init(struct panthor_device *ptdev)
 {
-	ptdev->clks.core = devm_clk_get(ptdev->base.dev, NULL);
-	if (IS_ERR(ptdev->clks.core))
-		return dev_err_probe(ptdev->base.dev,
-				     PTR_ERR(ptdev->clks.core),
-				     "get 'core' clock failed");
+	struct device *dev = ptdev->base.dev;
 
-	ptdev->clks.stacks = devm_clk_get_optional(ptdev->base.dev, "stacks");
+	/*
+	 * Upstream panthor uses "core"/"coregroup"/"stacks". Rockchip
+	 * develop-6.12 RK3572/RK3588 DTS (kbase) uses
+	 * "clk_mali"/"clk_gpu_coregroup"/"clk_gpu_stacks"/"clk_gpu" and
+	 * enables all of them by index. Accept both so vendor DTS works.
+	 */
+	ptdev->clks.core = devm_clk_get(dev, "core");
+	if (IS_ERR(ptdev->clks.core))
+		ptdev->clks.core = devm_clk_get(dev, "clk_mali");
+	if (IS_ERR(ptdev->clks.core))
+		ptdev->clks.core = devm_clk_get(dev, NULL);
+	if (IS_ERR(ptdev->clks.core))
+		return dev_err_probe(dev, PTR_ERR(ptdev->clks.core),
+				     "get 'core'/'clk_mali' clock failed");
+
+	ptdev->clks.stacks = panthor_clk_get_optional(dev, "stacks",
+						      "clk_gpu_stacks");
 	if (IS_ERR(ptdev->clks.stacks))
-		return dev_err_probe(ptdev->base.dev,
-				     PTR_ERR(ptdev->clks.stacks),
+		return dev_err_probe(dev, PTR_ERR(ptdev->clks.stacks),
 				     "get 'stacks' clock failed");
 
-	ptdev->clks.coregroup = devm_clk_get_optional(ptdev->base.dev, "coregroup");
+	ptdev->clks.coregroup = panthor_clk_get_optional(dev, "coregroup",
+							 "clk_gpu_coregroup");
 	if (IS_ERR(ptdev->clks.coregroup))
-		return dev_err_probe(ptdev->base.dev,
-				     PTR_ERR(ptdev->clks.coregroup),
+		return dev_err_probe(dev, PTR_ERR(ptdev->clks.coregroup),
 				     "get 'coregroup' clock failed");
+
+	ptdev->clks.gpu = panthor_clk_get_optional(dev, "clk_gpu", NULL);
+	if (IS_ERR(ptdev->clks.gpu))
+		return dev_err_probe(dev, PTR_ERR(ptdev->clks.gpu),
+				     "get 'clk_gpu' clock failed");
 
 	drm_info(&ptdev->base, "clock rate = %lu\n", clk_get_rate(ptdev->clks.core));
 	return 0;
@@ -200,10 +230,6 @@ int panthor_device_init(struct panthor_device *ptdev)
 	if (ret)
 		return ret;
 
-	ret = panthor_devfreq_init(ptdev);
-	if (ret)
-		return ret;
-
 	ptdev->iomem = devm_platform_get_and_ioremap_resource(to_platform_device(ptdev->base.dev),
 							      0, &res);
 	if (IS_ERR(ptdev->iomem))
@@ -226,6 +252,14 @@ int panthor_device_init(struct panthor_device *ptdev)
 			return ret;
 	}
 
+	/*
+	 * Rockchip OPP/PVTPLL/read-margin must run with the GPU PD and clocks
+	 * already on (vendor kbase does the same).
+	 */
+	ret = panthor_devfreq_init(ptdev);
+	if (ret)
+		goto err_rpm_put;
+
 	ret = panthor_gpu_init(ptdev);
 	if (ret)
 		goto err_rpm_put;
@@ -242,19 +276,28 @@ int panthor_device_init(struct panthor_device *ptdev)
 	if (ret)
 		goto err_unplug_fw;
 
-	/* ~3 frames */
-	pm_runtime_set_autosuspend_delay(ptdev->base.dev, 50);
-	pm_runtime_use_autosuspend(ptdev->base.dev);
+	/*
+	 * Rockchip: after CSF MCU boot, runtime-suspending the GPU PD
+	 * hard-locks the SoC on the next power-on. Keep the probe-time
+	 * RPM get and skip autosuspend so the PD stays on.
+	 */
+	if (!(IS_ENABLED(CONFIG_ROCKCHIP_OPP) && ptdev->rockchip_opp)) {
+		pm_runtime_set_autosuspend_delay(ptdev->base.dev, 50);
+		pm_runtime_use_autosuspend(ptdev->base.dev);
+	}
 
 	ret = drm_dev_register(&ptdev->base, 0);
 	if (ret)
 		goto err_disable_autosuspend;
 
-	pm_runtime_put_autosuspend(ptdev->base.dev);
+	if (!(IS_ENABLED(CONFIG_ROCKCHIP_OPP) && ptdev->rockchip_opp))
+		pm_runtime_put_autosuspend(ptdev->base.dev);
+
 	return 0;
 
 err_disable_autosuspend:
-	pm_runtime_dont_use_autosuspend(ptdev->base.dev);
+	if (!(IS_ENABLED(CONFIG_ROCKCHIP_OPP) && ptdev->rockchip_opp))
+		pm_runtime_dont_use_autosuspend(ptdev->base.dev);
 	panthor_sched_unplug(ptdev);
 
 err_unplug_fw:
@@ -437,9 +480,13 @@ int panthor_device_resume(struct device *dev)
 	if (ret)
 		goto err_disable_stacks_clk;
 
-	ret = panthor_devfreq_resume(ptdev);
+	ret = clk_prepare_enable(ptdev->clks.gpu);
 	if (ret)
 		goto err_disable_coregroup_clk;
+
+	ret = panthor_devfreq_resume(ptdev);
+	if (ret)
+		goto err_disable_gpu_clk;
 
 	if (panthor_device_is_initialized(ptdev) &&
 	    drm_dev_enter(&ptdev->base, &cookie)) {
@@ -477,6 +524,9 @@ int panthor_device_resume(struct device *dev)
 err_suspend_devfreq:
 	panthor_devfreq_suspend(ptdev);
 
+err_disable_gpu_clk:
+	clk_disable_unprepare(ptdev->clks.gpu);
+
 err_disable_coregroup_clk:
 	clk_disable_unprepare(ptdev->clks.coregroup);
 
@@ -494,10 +544,22 @@ err_set_suspended:
 int panthor_device_suspend(struct device *dev)
 {
 	struct panthor_device *ptdev = dev_get_drvdata(dev);
-	int ret, cookie;
+	int ret = 0, cookie;
 
 	if (atomic_read(&ptdev->pm.state) != PANTHOR_DEVICE_PM_STATE_ACTIVE)
 		return -EINVAL;
+
+#if IS_ENABLED(CONFIG_ROCKCHIP_OPP)
+	/*
+	 * After the CSF MCU has run, powering off RK3572_PD_GPU hard-locks
+	 * the SoC on the next power-on. Refuse runtime suspend so the PD
+	 * stays on; probe already retains the RPM get for Rockchip.
+	 */
+	if (ptdev->rockchip_opp) {
+		pr_warn_once("panthor: refuse Rockchip RPM suspend (GPU PD off hard-locks)\n");
+		return -EBUSY;
+	}
+#endif
 
 	/* Clear all IOMEM mappings pointing to this device before we
 	 * shutdown the power-domain and clocks. Failing to do that results
@@ -516,37 +578,35 @@ int panthor_device_suspend(struct device *dev)
 	    drm_dev_enter(&ptdev->base, &cookie)) {
 		cancel_work_sync(&ptdev->reset.work);
 
-		/* We prepare everything as if we were resetting the GPU.
-		 * The end of the reset will happen in the resume path though.
-		 */
 		panthor_sched_suspend(ptdev);
 		panthor_fw_suspend(ptdev);
 		panthor_mmu_suspend(ptdev);
 		panthor_gpu_suspend(ptdev);
+
 		drm_dev_exit(cookie);
 	}
 
 	ret = panthor_devfreq_suspend(ptdev);
-	if (ret) {
-		if (panthor_device_is_initialized(ptdev) &&
-		    drm_dev_enter(&ptdev->base, &cookie)) {
-			panthor_gpu_resume(ptdev);
-			panthor_mmu_resume(ptdev);
-			drm_WARN_ON(&ptdev->base, panthor_fw_resume(ptdev));
-			panthor_sched_resume(ptdev);
-			drm_dev_exit(cookie);
-		}
+	if (ret)
+		goto err_resume_blocks;
 
-		goto err_set_active;
-	}
-
+	clk_disable_unprepare(ptdev->clks.gpu);
 	clk_disable_unprepare(ptdev->clks.coregroup);
 	clk_disable_unprepare(ptdev->clks.stacks);
 	clk_disable_unprepare(ptdev->clks.core);
 	atomic_set(&ptdev->pm.state, PANTHOR_DEVICE_PM_STATE_SUSPENDED);
 	return 0;
 
-err_set_active:
+err_resume_blocks:
+	if (panthor_device_is_initialized(ptdev) &&
+	    drm_dev_enter(&ptdev->base, &cookie)) {
+		panthor_gpu_resume(ptdev);
+		panthor_mmu_resume(ptdev);
+		drm_WARN_ON(&ptdev->base, panthor_fw_resume(ptdev));
+		panthor_sched_resume(ptdev);
+		drm_dev_exit(cookie);
+	}
+
 	/* If something failed and we have to revert back to an
 	 * active state, we also need to clear the MMIO userspace
 	 * mappings, so any dumb pages that were mapped while we

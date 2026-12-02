@@ -1,4 +1,4 @@
-uname_r=6.12.69-g470f9dccbdc4-dirty
+uname_r=6.12.69
 initrd=initrd-6.12
 size=0x1000000
 cmdline="earlyprintk console=ttyFIQ0 console=tty1 consoleblank=0 loglevel=7 rootwait rw rootfstype=ext4"

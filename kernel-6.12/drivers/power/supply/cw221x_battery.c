@@ -118,6 +118,8 @@ struct cw_battery {
 	struct power_supply *cw_bat;
 	int user_rsense;
 	u8 *bat_profile;
+	bool preserve_profile;
+	u32 design_capacity_uah;
 	int chip_id;
 	int voltage;
 	int ic_soc_h;
@@ -544,6 +546,11 @@ static int cw221x_parse_properties(struct cw_battery *cw_bat)
 	int length;
 	int ret;
 
+	cw_bat->preserve_profile = device_property_read_bool(dev,
+						   "cellwise,preserve-profile");
+	if (device_property_read_bool(dev, "cellwise,profile-unverified"))
+		dev_warn(dev,
+			 "Unverified test battery profile: readings are not cell-calibrated; do not use for protection\n");
 	ret = device_property_read_u32(dev,
 				       "cw,user_rsense",
 				       &cw_bat->user_rsense);
@@ -553,6 +560,16 @@ static int cw221x_parse_properties(struct cw_battery *cw_bat)
 		cw_bat->user_rsense = USER_RSENSE;
 
 	cw_printk("user_rsense: %d\n", cw_bat->user_rsense);
+	cw_bat->design_capacity_uah = 10000000;
+	device_property_read_u32(dev, "cellwise,design-capacity-microamp-hours",
+				 &cw_bat->design_capacity_uah);
+	if (!cw_bat->design_capacity_uah)
+		return -EINVAL;
+	if (cw_bat->preserve_profile) {
+		if (device_property_present(dev, "cellwise,battery-profile"))
+			return -EINVAL;
+		return 0;
+	}
 	length = device_property_count_u8(dev, "cellwise,battery-profile");
 	if (length < 0) {
 		dev_warn(cw_bat->dev,
@@ -575,11 +592,17 @@ static int cw221x_parse_properties(struct cw_battery *cw_bat)
 	return ret;
 }
 
-static void cw_config_profile_init(struct cw_battery *cw_bat)
+static int cw_config_profile_init(struct cw_battery *cw_bat)
 {
 	int i, ret;
 
 	ret = cw221x_parse_properties(cw_bat);
+	if (cw_bat->preserve_profile) {
+		if (!ret)
+			dev_warn(cw_bat->dev,
+				 "Preserving existing battery model; verify it matches the cell\n");
+		return ret;
+	}
 	if (ret) {
 		/* update new battery info */
 		cw_bat->bat_profile = config_profile_info;
@@ -588,6 +611,8 @@ static void cw_config_profile_init(struct cw_battery *cw_bat)
 
 	for (i = 0; i < SIZE_OF_PROFILE; i++)
 		cw_printk("[%d]: 0x%x\n", i, cw_bat->bat_profile[i]);
+
+	return 0;
 }
 
 /*CW221X update profile function, Often called during initialization*/
@@ -655,14 +680,36 @@ static int cw221X_get_state(struct cw_battery *cw_bat)
 	ret = cw_read(cw_bat->client, REG_MODE_CONFIG, &reg_val);
 	if (ret < 0)
 		return ret;
-	if (reg_val != CONFIG_MODE_ACTIVE)
+	if (reg_val != CONFIG_MODE_ACTIVE) {
+		if (cw_bat->preserve_profile)
+			dev_err(cw_bat->dev,
+				"Gauge not active: MODE_CONFIG=0x%02x (expected 0x00)\n",
+				reg_val);
 		return CW221X_NOT_ACTIVE;
+	}
 
 	ret = cw_read(cw_bat->client, REG_SOC_ALERT, &reg_val);
 	if (ret < 0)
 		return ret;
-	if (0x00 == (reg_val & CONFIG_UPDATE_FLG))
+	if (0x00 == (reg_val & CONFIG_UPDATE_FLG)) {
+		if (cw_bat->preserve_profile)
+			dev_err(cw_bat->dev,
+				"Gauge profile flag unset: SOC_ALERT=0x%02x (need bit 7)\n",
+				reg_val);
 		return CW221X_PROFILE_NOT_READY;
+	}
+
+	if (cw_bat->preserve_profile) {
+		ret = cw_read(cw_bat->client, REG_IC_STATE, &reg_val);
+		if (ret < 0)
+			return ret;
+		if ((reg_val & IC_READY_MARK) != IC_READY_MARK)
+			dev_err(cw_bat->dev,
+				"Gauge not ready: IC_STATE=0x%02x (need bits 3:2)\n",
+				reg_val);
+		return (reg_val & IC_READY_MARK) == IC_READY_MARK ?
+			0 : CW221X_PROFILE_NOT_READY;
+	}
 
 	for (i = 0; i < SIZE_OF_PROFILE; i++) {
 		ret = cw_read(cw_bat->client, (REG_BAT_PROFILE + i), &reg_val);
@@ -698,6 +745,12 @@ static int cw_init(struct cw_battery *cw_bat)
 	if (ret < 0) {
 		dev_err(cw_bat->dev, "iic read write error");
 		return ret;
+	}
+
+	if (ret && cw_bat->preserve_profile) {
+		dev_err(cw_bat->dev,
+			"Gauge needs an active cell-specific profile; refusing to overwrite it\n");
+		return -ENODATA;
 	}
 
 	if (ret != 0) {
@@ -793,7 +846,7 @@ static int cw_battery_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
-		val->intval = 10 * 1000 * 1000;/* uAh */
+		val->intval = cw_bat->design_capacity_uah;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
 		val->intval = POWER_SUPPLY_HEALTH_GOOD;
@@ -854,9 +907,11 @@ static int cw221X_probe(struct i2c_client *client)
 	cw_bat->dev = &client->dev;
 
 	dev_dbg(cw_bat->dev, "cw221X driver versions-%d\n", 20220830);
-	cw_config_profile_init(cw_bat);
+	ret = cw_config_profile_init(cw_bat);
+	if (ret)
+		return ret;
 	ret = cw_init(cw_bat);
-	while ((loop++ < CW_RETRY_COUNT) && (ret != 0)) {
+	while ((loop++ < CW_RETRY_COUNT) && ret && ret != -ENODATA) {
 		msleep(CW_SLEEP_200MS);
 		ret = cw_init(cw_bat);
 	}

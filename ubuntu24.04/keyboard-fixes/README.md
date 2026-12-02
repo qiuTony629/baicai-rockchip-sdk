@@ -1,6 +1,6 @@
 # Noble ARM64 Maliit 修复
 
-SDK rootfs 自动安装 `../packages/arm64/maliit/maliit-keyboard_2.3.1-5build2+lubancat2_arm64.deb`。
+SDK rootfs 自动安装 `../packages/arm64/maliit/maliit-keyboard_2.3.1-5build2+baicai2_arm64.deb`。
 仅在 KDE ARM64 目标安装；缺包、校验失败或安装版本不符会中止镜像构建，不会悄悄使用原版。
 基础 tarball 可复用；已有 rootfs img 会被 SDK 直接复用，需按上级 readme 备份旧 img 后重建。
 
@@ -37,7 +37,7 @@ sudo apt-get install --no-install-recommends build-essential cmake pkg-config \
     libhunspell-dev libpresage-dev libpinyin15-dev maliit-keyboard
 apt-get download maliit-keyboard=2.3.1-5build2
 ./build-package.sh ./maliit-keyboard_2.3.1-5build2_arm64.deb \
-    ./build-lubancat ./output
+    ./build-baicai ./output
 ```
 
 工作目录必须不存在；默认双任务编译，可用 `BUILD_JOBS` 调整。2 GiB 内存开发板同时运行 KDE 时需要临时交换空间（本次使用 1 GiB），或先停止桌面并使用 `BUILD_JOBS=1`，避免编译触发 OOM。脚本不需要 sudo，不安装产物，不改正在运行的桌面。
@@ -53,4 +53,4 @@ apt-get download maliit-keyboard=2.3.1-5build2
 
 测试与部署记录保存在 SDK 根目录 `diagnostics/keyboard-wayland-20260916/`。完整镜像重建和刷机验收是另一项验证，不等同于包编译或当前板部署。
 
-第一版 `+lubancat1` 曾在 RK3562 上完成全新源码编译、安装及整板重启，上屏和短时压力测试通过，但遗漏了“提交中文后退格”的验收。第二版 `+lubancat2` 增加上述修复和测试，记录见 `diagnostics/keyboard-backspace-20260916/README.md`；原版安装包已移至该诊断目录供回退。第二版通过重启 Maliit 生效，不需要中断用户现有终端；完整 rootfs img 仍需单独重建。
+当前发行版本为 `+baicai2`（由原 `+lubancat2` 修复包改名并保留补丁内容）。通过重启 Maliit 生效；完整 rootfs img 需单独重建。

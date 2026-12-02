@@ -62,7 +62,7 @@ fix_libv4l2_links() {
 }
 
 install_chromium_wrapper() {
-	local src="/usr/local/share/lubancat/chromium-wrapper"
+	local src="/usr/local/share/baicai/chromium-wrapper"
 	local dst="/usr/lib/chromium/chromium-wrapper"
 	[ -f "$src" ] || return 0
 	[ -x /usr/lib/chromium/chromium-bin ] || return 0
@@ -114,6 +114,6 @@ install_chromium_wrapper
 if libv4l2_is_patched; then
 	echo "setup-chromium-v4l2-rkmpp: configured video-dec0 and libv4l-rkmpp (patched libv4l2)"
 else
-	echo "setup-chromium-v4l2-rkmpp: WARNING: stock libv4l2 still in use; install patched libv4l-0t64 (1.30.1+)" >&2
+	echo "setup-chromium-v4l2-rkmpp: WARNING: stock libv4l2 still in use; install patched libv4l-0t64 (+baicai1 DMABUF)" >&2
 	echo "setup-chromium-v4l2-rkmpp: configured video-dec0 and libv4l-rkmpp" >&2
 fi

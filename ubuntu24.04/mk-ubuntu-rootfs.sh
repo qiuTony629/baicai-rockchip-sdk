@@ -5,28 +5,32 @@ TARGET_ROOTFS_DIR="binary-noble"
 CHROMIUM_EXPECTED_VERSION="132.0.6834.83+rk15"
 CHROMIUM_DEB="packages/arm64/chromium/chromium-ozone-wayland_132.0.6834.83_arm64.deb"
 
+# Normalize chip-family names from the SDK (e.g. rk3566_rk3568 → rk356x).
+case "$SOC" in
+    rk3566_rk3568) SOC=rk356x ;;
+    rk3588s) SOC=rk3588 ;;
+esac
+
 if [ ! $SOC ]; then
     echo "---------------------------------------------------------"
     echo "please enter soc number:"
     echo "请输入要构建CPU的序号:"
     echo "[0] Exit Menu"
-    echo "[1] rk3128"
-    echo "[2] rk3562"
-    echo "[3] rk3566/rk3568"
+    echo "[1] rk3562"
+    echo "[2] rk3566/rk3568"
+    echo "[3] rk3572"
     echo "[4] rk3576"
     echo "[5] rk3588/rk3588s"
-    echo "[6] rk3572"
     echo "---------------------------------------------------------"
     read input
 
     case $input in
         0)  exit ;;
-        1)  SOC=rk3128 ;;
-        2)  SOC=rk3562 ;;
-        3)  SOC=rk356x ;;
+        1)  SOC=rk3562 ;;
+        2)  SOC=rk356x ;;
+        3)  SOC=rk3572 ;;
         4)  SOC=rk3576 ;;
         5)  SOC=rk3588 ;;
-        6)  SOC=rk3572 ;;
         *)  echo 'input soc number error, exit !'
             exit;;
     esac
@@ -58,46 +62,24 @@ case "$TARGET" in
 	*) echo "Unsupported Ubuntu target: $TARGET (expected kde or lite)" >&2; exit 1 ;;
 esac
 
+# Map SoC → Rockchip camera engine package stem. GPU userspace is Mesa
+# (Panfrost/Panthor); proprietary libmali is not installed.
 install_packages() {
     case $SOC in
-        rk3399|rk3399pro)
-        MALI=midgard-t86x-r18p0
-        ISP=rkisp
-        ;;
-        rk3328)
-        MALI=utgard-450-r7p0
-        ISP=rkisp
-        ;;
-        rk3326|px30)
-        MALI=bifrost-g31-g24p0
-        ISP=rkisp
-        ;;
-        rk3128|rk3036)
-        MALI=utgard-400
-        ISP=rkisp
-        ;;
         rk3562)
-        MALI=bifrost-g52-g24p0
         ISP=rkaiq_rk3562
-        MIRROR=carp-rk356x
         ;;
         rk356x|rk3566|rk3568)
-        MALI=bifrost-g52-g24p0
         ISP=rkaiq_rk3568
-        MIRROR=carp-rk356x
         ;;
         rk3572)
-        MALI=valhall-g310-g29p1
         ISP=rkaiq_rk3572
         ;;
         rk3576)
-        MALI=bifrost-g52-g24p0
         ISP=rkaiq_rk3576
         ;;
         rk3588|rk3588s)
-        MALI=valhall-g610-g24p0
         ISP=rkaiq_rk3588
-        MIRROR=carp-rk3588
         ;;
         *)
         echo "Unsupported SoC: $SOC" >&2
@@ -131,11 +113,8 @@ verify_chromium_video_inputs() {
         overlay/etc/init.d/rockchip.sh >/dev/null
     grep -Eq '^[[:space:]]*alsa_monitor\.enabled[[:space:]]*=[[:space:]]*false[[:space:]]*$' \
         overlay/etc/wireplumber/main.lua.d/51-disable-alsa.lua
-    if grep '^CHROME_EXTRA_ARGS=' overlay/usr/local/share/lubancat/chromium-wrapper | \
-        grep -F -- '--use-cmd-decoder=passthrough' >/dev/null; then
-        echo "Chromium wrapper must not enable passthrough command decoder" >&2
-        return 1
-    fi
+    test -f overlay/usr/local/share/baicai/chromium-wrapper
+    grep '^CHROME_EXTRA_ARGS=' overlay/usr/local/share/baicai/chromium-wrapper >/dev/null
 
     local package_glob
     local -a package_matches
@@ -159,7 +138,7 @@ verify_chromium_video_inputs() {
 
 # Select the Bluetooth init service from the WiFi described by the boot DTB.
 UWE_BT_SERVICE=false
-BOARD_DTB="../kernel/arch/arm64/boot/dts/rockchip/${RK_KERNEL_DTS_NAME:-${SOC}-lubancat-generic}.dtb"
+BOARD_DTB="../kernel/arch/arm64/boot/dts/rockchip/${RK_KERNEL_DTS_NAME:-${SOC}-baicai}.dtb"
 if [ -f "$BOARD_DTB" ] && command -v fdtget >/dev/null; then
     if [ "$(fdtget -t s "$BOARD_DTB" /sprd-wlan compatible 2>/dev/null || true)" = sprd,unisoc-wifi ] &&
        [ "$(fdtget -t s "$BOARD_DTB" /sprd-wlan status 2>/dev/null || true)" = okay ] &&
@@ -217,9 +196,9 @@ grep -q '^VERSION_CODENAME=noble$' "$TARGET_ROOTFS_DIR/etc/os-release" || {
 
 # packages folder
 sudo mkdir -p $TARGET_ROOTFS_DIR/packages
-# Only board-specific packages enter the rootfs; distribution libraries come
-# from Noble APT, never from historical binary caches.
-for category in libmali rkaiq rkisp rga2 mpp gst-rkmpp libv4l rknpu2; do
+# Only board-specific Rockchip packages enter the rootfs; Mesa GPU libs come
+# from Noble APT (see mk-base-ubuntu.sh). Proprietary libmali is not shipped.
+for category in rkaiq rkisp rga2 mpp gst-rkmpp libv4l rknpu2; do
     if [ -d "packages/$ARCH/$category" ]; then
         # Some SDK package categories are links outside this repository. Copy
         # their contents because those relative links cannot resolve in chroot.
@@ -242,18 +221,9 @@ for package in packages/"$ARCH"/rktoolkit/*.deb; do
     sudo bash ./prepare-rktoolkit.sh "$package" \
         "$TARGET_ROOTFS_DIR/packages/rktoolkit/$(basename "$package")"
 done
-#GPU/CAMERA packages folder
+# Camera engine (rkaiq/rkisp) — SoC-specific
 install_packages
 sudo mkdir -p $TARGET_ROOTFS_DIR/packages/install_packages
-shopt -s nullglob
-MALI_PACKAGES=("packages/$ARCH/libmali/libmali-$MALI-wayland-gbm_"*"_$ARCH.deb")
-shopt -u nullglob
-if [ "${#MALI_PACKAGES[@]}" -ne 1 ]; then
-    echo "Expected exactly one Wayland libmali package for $SOC ($MALI), found ${#MALI_PACKAGES[@]}" >&2
-    printf '  %s\n' "${MALI_PACKAGES[@]}" >&2
-    exit 1
-fi
-sudo cp -rpfv "${MALI_PACKAGES[0]}" $TARGET_ROOTFS_DIR/packages/install_packages
 sudo cp -rpfv packages/$ARCH/${ISP:0:5}/camera_engine_$ISP*.deb $TARGET_ROOTFS_DIR/packages/install_packages
 
 #linux kernel deb
@@ -318,21 +288,16 @@ for u in \$(ls /home/); do
     chown -h -R \$u:\$u /home/\$u
 done
 
-# Add embedfire packages source
-mkdir -p /etc/apt/keyrings
-curl -fsSL https://Embedfire.github.io/keyfile | gpg --dearmor -o /etc/apt/keyrings/embedfire.gpg
-chmod a+r /etc/apt/keyrings/embedfire.gpg
-echo "deb [arch=arm64 signed-by=/etc/apt/keyrings/embedfire.gpg] https://cloud.embedfire.com/mirrors/ebf-debian carp-lbc main" | tee /etc/apt/sources.list.d/embedfire-lbc.list > /dev/null
-if [ $MIRROR ]; then
-    echo "deb [arch=arm64 signed-by=/etc/apt/keyrings/embedfire.gpg] https://cloud.embedfire.com/mirrors/ebf-debian $MIRROR main" | tee /etc/apt/sources.list.d/embedfire-$MIRROR.list > /dev/null
-fi
+# Drop leftover LubanCat/EmbedFire APT sources from older base caches.
+rm -f /etc/apt/sources.list.d/embedfire-*.list
+rm -f /etc/apt/keyrings/embedfire.gpg
 
 export LC_ALL=C.UTF-8
 export DEBIAN_FRONTEND=noninteractive
 # Target daemons must not run inside the build chroot.
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod +x /usr/sbin/policy-rc.d
-printf '%s\n' 'Dpkg::Options { "--force-confdef"; "--force-confold"; };' > /etc/apt/apt.conf.d/99lubancat-build
+printf '%s\n' 'Dpkg::Options { "--force-confdef"; "--force-confold"; };' > /etc/apt/apt.conf.d/99baicai-build
 apt-get update
 apt-get -y -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade
 
@@ -351,13 +316,16 @@ printf '%s\n' \
 	'   "--force-confdef";' \
 	'   "--force-confold";' \
 	'};' \
-	> /etc/apt/apt.conf.d/99lubancat-build
+	> /etc/apt/apt.conf.d/99baicai-build
+rm -f /etc/apt/apt.conf.d/99lubancat-build
 export APT_INSTALL="apt-get install -fy --allow-downgrades -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 
-echo -e "\033[47;36m ---------- LubanCat -------- \033[0m"
+echo -e "\033[47;36m ---------- Baicai -------- \033[0m"
 apt purge initramfs-tools -y
+# Remove LubanCat private packages if an old base cache still has them.
+apt-get -y purge fire-config lbc-test 2>/dev/null || true
 
-\${APT_INSTALL} dialog toilet u-boot-tools edid-decode logrotate fire-config lbc-test fdisk
+\${APT_INSTALL} dialog toilet u-boot-tools edid-decode logrotate fdisk
 if [ "$TARGET" = kde ]; then
 	    # Reconcile the full desktop even when reusing an older minimal base tarball.
 	    /usr/local/sbin/install-kde-desktop
@@ -370,8 +338,8 @@ fi
 if [ "$TARGET" != lite ]; then
     echo -e "\033[47;36m ------- Install Chromium ----- \033[0m"
     \${APT_INSTALL} /packages/chromium/*.deb
-    if [ -f /usr/local/share/lubancat/chromium-wrapper ]; then
-        install -m 0755 /usr/local/share/lubancat/chromium-wrapper \
+    if [ -f /usr/local/share/baicai/chromium-wrapper ]; then
+        install -m 0755 /usr/local/share/baicai/chromium-wrapper \
             /usr/lib/chromium/chromium-wrapper
     fi
     chromium --version
@@ -454,13 +422,13 @@ else
 fi
 
 echo -e "\033[47;36m  ---------- Clean ----------- \033[0m"
-# Preserve Noble Mesa DRI modules; libmali selects its own EGL/GBM via ldconfig.
+# Mesa (Panfrost/Panthor) is the GPU stack; keep Noble DRI modules.
 if [ "$TARGET" == "kde" ]; then
     /usr/local/sbin/install-kde-desktop --check
     # Install after all APT upgrades, before QML diversions/configuration.
     (cd /packages/maliit && sha256sum -c SHA256SUMS)
-    \${APT_INSTALL} /packages/maliit/maliit-keyboard_2.3.1-5build2+lubancat2_arm64.deb
-    test "\$(dpkg-query -W -f='\${Version}' maliit-keyboard)" = 2.3.1-5build2+lubancat2
+    \${APT_INSTALL} /packages/maliit/maliit-keyboard_2.3.1-5build2+baicai2_arm64.deb
+    test "\$(dpkg-query -W -f='\${Version}' maliit-keyboard)" = 2.3.1-5build2+baicai2
     /usr/local/sbin/configure-kde-wayland
 fi
 

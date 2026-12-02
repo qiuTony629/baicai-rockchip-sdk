@@ -9,7 +9,7 @@ chip=${RK_CHIP:-${RK_KERNEL_DTS_NAME%%-*}}
 case "$chip" in rk[0-9][0-9][0-9][0-9]) ;; *) echo "Invalid Rockchip processor: $chip" >&2; exit 1 ;; esac
 case "$RK_KERNEL_DTS_NAME" in
     "$chip"-*) ;;
-    rk356x-lubancat-generic) [ "$chip" = rk3566 ] || { echo "Board DTS does not match $chip" >&2; exit 1; } ;;
+    rk356x-baicai-generic|rk356x-lubancat-generic) [ "$chip" = rk3566 ] || { echo "Board DTS does not match $chip" >&2; exit 1; } ;;
     *) echo "Board DTS does not match $chip" >&2; exit 1 ;;
 esac
 dtbs="$objtree/arch/$SRCARCH/boot/dts/rockchip"
@@ -20,7 +20,7 @@ uenv="$srctree/arch/$SRCARCH/boot/dts/rockchip/uEnv"
 uenv_soc=$chip
 case "$chip" in rk3566|rk3568) uenv_soc=rk356x ;; esac
 mkdir -p "$dest/dtb/overlay" "$dest/uEnv" "$dest/extlinux"
-for f in "$dtbs/$chip"-lubancat*.dtb; do
+for f in "$dtbs/$chip"-baicai*.dtb "$dtbs/$chip"-lubancat*.dtb; do
     [ ! -f "$f" ] || cp "$f" "$dest/dtb/"
 done
 for f in "$dtbs/overlay/$chip"-*.dtbo; do
@@ -38,7 +38,7 @@ done
 
 # Keep extlinux and the script fallback on the same board and boot arguments.
 bootargs='root=/dev/mmcblk0p3 boot_part=2 earlyprintk console=tty1 console=ttyFIQ0 consoleblank=0 loglevel=7 rootwait rw rootfstype=ext4 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory swapaccount=1 switolb=1 coherent_pool=1m'
-if [ "$RK_KERNEL_DTS_NAME" = rk3562-lubancat-generic ]; then
+if [ "$RK_KERNEL_DTS_NAME" = rk3562-baicai-generic ] || [ "$RK_KERNEL_DTS_NAME" = rk3562-lubancat-generic ]; then
     # Keep printk on the serial console so deferred fbcon preserves the logo.
     # Userspace can still open tty1; getty output triggers console takeover.
     bootargs=$(printf '%s\n' "$bootargs" | sed 's/ console=tty1 / /')
@@ -49,7 +49,7 @@ label kernel-$KERNELRELEASE
     devicetree /rk-kernel.dtb
     append $bootargs
 EOF
-initrd="$srctree/../lubancat-bin/initrd/$SRCARCH/initrd-$main_version"
+initrd="$srctree/../baicai-bin/initrd/$SRCARCH/initrd-$main_version"
 ramdisk='-'
 if [ -f "$initrd" ]; then
     cp "$initrd" "$dest/initrd-$main_version"

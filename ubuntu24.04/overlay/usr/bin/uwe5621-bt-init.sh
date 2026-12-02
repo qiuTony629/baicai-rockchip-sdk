@@ -4,7 +4,7 @@
 set -e
 
 MOD_DIR="/lib/modules/$(uname -r)/kernel/drivers/net/wireless/uwe5621ds/tty-sdio"
-BT_NAME="lubancat"
+BT_NAME="baicai"
 
 bt_full_reset() {
 	timeout 10 systemctl stop bluetooth 2>/dev/null || true

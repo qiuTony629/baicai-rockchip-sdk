@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* Board1, schematic pages 2 and 10; not the EVB regulator assignment. */
+
+&i2c0 {
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0m0_xfer_pins>;
+	status = "okay";
+
+	rk806: pmic@23 {
+		compatible = "rockchip,rk806";
+		reg = <0x23>;
+		interrupt-parent = <&gpio0>;
+		interrupts = <RK_PA0 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&evb1_pmic_int>;
+		pmic-reset-func = <1>;
+
+		vcc1-supply = <&vcc_sys>;
+		vcc2-supply = <&vcc_sys>;
+		vcc3-supply = <&vcc_sys>;
+		vcc4-supply = <&vcc_sys>;
+		vcc5-supply = <&vcc_sys>;
+		vcc6-supply = <&vcc_sys>;
+		vcc7-supply = <&vcc_sys>;
+		vcc8-supply = <&vcc_sys>;
+		vcc9-supply = <&vcc_sys>;
+		vcc10-supply = <&vcc_sys>;
+		vcc11-supply = <&vcc_ldo_s3>;
+		vcc12-supply = <&vcc_sys>;
+		vcc13-supply = <&vcc_ldo_s3>;
+		vcc14-supply = <&vcc_ldo_s3>;
+		vcca-supply = <&vcc_sys>;
+
+		pwrkey {
+			status = "okay";
+		};
+
+		regulators {
+			vdd_cpu_lit_s0: DCDC_REG1 {
+				regulator-name = "vdd_cpu_lit_s0";
+				regulator-min-microvolt = <550000>;
+				regulator-max-microvolt = <950000>;
+				regulator-ramp-delay = <12500>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			/* Both DVFS consumers vote on the same physical BUCK2 rail. */
+			vdd_npu_gpu_s0: DCDC_REG2 {
+				regulator-name = "vdd_npu_gpu_s0";
+				regulator-init-microvolt = <750000>;
+				regulator-min-microvolt = <550000>;
+				regulator-max-microvolt = <950000>;
+				regulator-ramp-delay = <12500>;
+				regulator-enable-ramp-delay = <400>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_cpu_big_s0: DCDC_REG3 {
+				regulator-name = "vdd_cpu_big_s0";
+				regulator-min-microvolt = <550000>;
+				regulator-max-microvolt = <950000>;
+				regulator-ramp-delay = <12500>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vcc_3v3_s3: DCDC_REG4 {
+				regulator-name = "vcc_3v3_s3";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			/* BUCK5/6/9 use external feedback; preserve loader settings. */
+			vcc_ldo_s3: DCDC_REG5 {
+				regulator-name = "vcc_ldo_s3";
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vddq_ddr_s0: DCDC_REG6 {
+				regulator-name = "vddq_ddr_s0";
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_logic_s0: DCDC_REG7 {
+				regulator-name = "vdd_logic_s0";
+				regulator-min-microvolt = <550000>;
+				regulator-max-microvolt = <800000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vccio_1v8_s0: DCDC_REG8 {
+				regulator-name = "vccio_1v8_s0";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd2_ddr_s3: DCDC_REG9 {
+				regulator-name = "vdd2_ddr_s3";
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_ddr_s0: DCDC_REG10 {
+				regulator-name = "vdd_ddr_s0";
+				regulator-min-microvolt = <550000>;
+				regulator-max-microvolt = <850000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vcc_1v8_s3: PLDO_REG1 {
+				regulator-name = "vcc_1v8_s3";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdda_1v2_s0: PLDO_REG3 {
+				regulator-name = "vdda_1v2_s0";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <1200000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vcca1v8_pldo6_s4: PLDO_REG6 {
+				regulator-name = "vcca1v8_pldo6_s4";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_0v75_s3: NLDO_REG1 {
+				regulator-name = "vdd_0v75_s3";
+				regulator-min-microvolt = <750000>;
+				regulator-max-microvolt = <750000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdda_0v85_s0: NLDO_REG2 {
+				regulator-name = "vdda_0v85_s0";
+				regulator-min-microvolt = <850000>;
+				regulator-max-microvolt = <850000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdda_ddr_pll_s0: NLDO_REG4 {
+				regulator-name = "vdda_ddr_pll_s0";
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdda_0v75_s0: NLDO_REG5 {
+				regulator-name = "vdda_0v75_s0";
+				regulator-min-microvolt = <750000>;
+				regulator-max-microvolt = <750000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+		};
+	};
+};

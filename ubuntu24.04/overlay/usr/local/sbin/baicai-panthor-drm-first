@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+# Prefer panthor Mali for /dev/dri/renderD128 (first render node Chromium/GBM use).
+# On RK357x, renderD128 is rockchip-drm display (client CREATE_DUMB/SCANOUT fails);
+# renderD129 is panthor. Chromium then crashes the GPU process and falls back to SwiftShader.
+[ -e /dev/dri/renderD128 ] || exit 0
+[ -e /dev/dri/renderD129 ] || exit 0
+drv128=$(basename "$(readlink -f /sys/class/drm/renderD128/device/driver 2>/dev/null)" 2>/dev/null || true)
+drv129=$(basename "$(readlink -f /sys/class/drm/renderD129/device/driver 2>/dev/null)" 2>/dev/null || true)
+[ "$drv129" = "panthor" ] || exit 0
+[ "$drv128" != "panthor" ] || exit 0
+if findmnt -n /dev/dri/renderD128 >/dev/null 2>&1; then
+  exit 0
+fi
+mount --bind /dev/dri/renderD129 /dev/dri/renderD128

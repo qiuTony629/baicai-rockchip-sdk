@@ -25,23 +25,23 @@ source_dir="$work_dir/keyboard-2.3.1"
 for source_patch in "$fixes_dir"/*.patch; do
     patch --batch --fuzz=0 -d "$source_dir" -p1 < "$source_patch"
 done
-cp "$fixes_dir/regression.cpp" "$source_dir/lubancat-regression.cpp"
+cp "$fixes_dir/regression.cpp" "$source_dir/baicai-regression.cpp"
 cat "$fixes_dir/regression.cmake" >> "$source_dir/CMakeLists.txt"
 cmake -S "$source_dir" -B "$work_dir/build" \
     -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr \
     -DCMAKE_INSTALL_LIBDIR=lib/aarch64-linux-gnu -Denable-tests=OFF
 cmake --build "$work_dir/build" -j"${BUILD_JOBS:-2}" --target \
-    lubancat-keyboard-regression zh-hansplugin maliit-keyboard maliit-keyboard-plugin
+    baicai-keyboard-regression zh-hansplugin maliit-keyboard maliit-keyboard-plugin
 # Tests use their own cwd: libpinyin writes its user dictionary there.
 mkdir "$work_dir/test-data"
 (
     cd "$work_dir/test-data"
     export QT_LOGGING_RULES='*.debug=false'
-    timeout 30 "$work_dir/build/lubancat-keyboard-regression" queue \
+    timeout 30 "$work_dir/build/baicai-keyboard-regression" queue \
         "$work_dir/build/libzh-hansplugin.so"
-    timeout 30 "$work_dir/build/lubancat-keyboard-regression" boundary \
+    timeout 30 "$work_dir/build/baicai-keyboard-regression" boundary \
         "$work_dir/build/libzh-hansplugin.so"
-    timeout 30 "$work_dir/build/lubancat-keyboard-regression" backspace \
+    timeout 30 "$work_dir/build/baicai-keyboard-regression" backspace \
         "$work_dir/build/libzh-hansplugin.so"
 ) 2>&1 | tee "$work_dir/regression.log"
 
@@ -58,9 +58,9 @@ strip --strip-unneeded "$package_dir/usr/bin/maliit-keyboard" \
     "$package_dir/usr/lib/aarch64-linux-gnu/maliit/plugins/libmaliit-keyboard-plugin.so" \
     "$package_dir/usr/lib/aarch64-linux-gnu/maliit/keyboard2/languages/zh-hans/libzh-hansplugin.so"
 install -m 0644 "$fixes_dir/0001-candidate-safety.patch" \
-    "$package_dir/usr/share/doc/maliit-keyboard/lubancat-candidate-safety.patch"
+    "$package_dir/usr/share/doc/maliit-keyboard/baicai-candidate-safety.patch"
 install -m 0644 "$fixes_dir/0002-pinyin-disable-preedit-reentry.patch" \
-    "$package_dir/usr/share/doc/maliit-keyboard/lubancat-pinyin-backspace.patch"
+    "$package_dir/usr/share/doc/maliit-keyboard/baicai-pinyin-backspace.patch"
 python3 - "$package_dir" <<'PY'
 import hashlib
 from pathlib import Path
@@ -69,7 +69,7 @@ import sys
 root = Path(sys.argv[1])
 control = root / 'DEBIAN/control'
 text = control.read_text().replace('Version: 2.3.1-5build2\n',
-                                   'Version: 2.3.1-5build2+lubancat2\n')
+                                   'Version: 2.3.1-5build2+baicai2\n')
 files = sorted(p for p in root.rglob('*')
                if p.is_file() and not p.is_symlink() and 'DEBIAN' not in p.relative_to(root).parts)
 size = sum((p.stat().st_size + 1023) // 1024 for p in files)
@@ -79,5 +79,5 @@ control.write_text(text)
     f'{hashlib.md5(p.read_bytes()).hexdigest()}  {p.relative_to(root)}\n' for p in files))
 PY
 dpkg-deb --root-owner-group -Zxz -z6 --build "$package_dir" \
-    "$output_dir/maliit-keyboard_2.3.1-5build2+lubancat2_arm64.deb"
-sha256sum "$base_deb" "$output_dir/maliit-keyboard_2.3.1-5build2+lubancat2_arm64.deb"
+    "$output_dir/maliit-keyboard_2.3.1-5build2+baicai2_arm64.deb"
+sha256sum "$base_deb" "$output_dir/maliit-keyboard_2.3.1-5build2+baicai2_arm64.deb"

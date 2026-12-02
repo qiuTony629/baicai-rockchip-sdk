@@ -490,6 +490,14 @@ config BACKLIGHT_LED
 	  If you have a LCD backlight adjustable by LED class driver, say Y
 	  to enable this driver.
 
+config BACKLIGHT_SGM37604A
+	tristate "SG Micro SGM37604A backlight"
+	depends on I2C
+	depends on OF
+	help
+	  I2C backlight driver for the SG Micro SGM37604A WLED controller
+	  (Meizu E3 panel backlight).
+
 endif # BACKLIGHT_CLASS_DEVICE
 
 endmenu

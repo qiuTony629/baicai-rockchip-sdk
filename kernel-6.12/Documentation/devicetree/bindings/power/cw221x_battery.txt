@@ -5,10 +5,21 @@ Required properties:
     * "cw221x"
 - reg: integer, smbus address of the device.
 
-- cellwise,battery-profile: battery curve information;
+- cellwise,battery-profile: 80 bytes of cell-specific battery curve information;
+  required unless cellwise,preserve-profile is set.
 
 
 Optional properties:
+- cellwise,profile-unverified: mark a temporary uncalibrated test profile and
+  emit a startup warning. This does not calibrate or alter the profile bytes.
+  Gauge readings must not be used as calibrated cell protection data.
+- cellwise,preserve-profile: do not write the profile or reset/activate the IC.
+  Only bind if the IC is active, its profile-update flag is set, and it is ready.
+  Mutually exclusive with cellwise,battery-profile. This preserves the existing
+  model, but cannot verify that it matches the installed cell. An unprogrammed
+  IC fails probe with ENODATA rather than receiving a generic battery model.
+- cellwise,design-capacity-microamp-hours: design capacity reported by the gauge.
+- cw,user_rsense: sense resistance in micro-ohms (2000 for a 2 mOhm resistor).
 
 Example:
 	cw221x@64 {

@@ -15,73 +15,73 @@
 
 		uboot {
 			description = "U-Boot";
-			data = /incbin/("u-boot-nodtb.bin.gz");
+			data = /incbin/("u-boot-nodtb.bin");
 			type = "standalone";
 			arch = "arm64";
 			os = "U-Boot";
-			compression = "gzip";
+			compression = "none";
 			load = <0x40200000>;
-			digest {
-				value = /incbin/("./u-boot-nodtb.bin.digest");
-				algo = "sha256";
-			};
 			hash {
 				algo = "sha256";
 			};
 		};
 		atf-1 {
 			description = "ARM Trusted Firmware";
-			data = /incbin/("./bl31_0x40060000.bin.gz");
+			data = /incbin/("./bl31_0x40040000.bin");
 			type = "firmware";
 			arch = "arm64";
 			os = "arm-trusted-firmware";
-			compression = "gzip";
-			load = <0x40060000>;
+			compression = "none";
+			load = <0x40040000>;
 			hash {
-				algo = "sha256";
-			};
-			digest {
-				value = /incbin/("./bl31_0x40060000.bin.digest");
 				algo = "sha256";
 			};
 		};
 		atf-2 {
 			description = "ARM Trusted Firmware";
-			data = /incbin/("./bl31_0x400f0000.bin");
+			data = /incbin/("./bl31_0x400e0000.bin");
 			type = "firmware";
 			arch = "arm64";
 			os = "arm-trusted-firmware";
 			compression = "none";
-			load = <0x400f0000>;
+			load = <0x400e0000>;
 			hash {
 				algo = "sha256";
 			};
 		};
 		atf-3 {
 			description = "ARM Trusted Firmware";
-			data = /incbin/("./bl31_0x3fe70000.bin");
+			data = /incbin/("./bl31_0x4005b000.bin");
 			type = "firmware";
 			arch = "arm64";
 			os = "arm-trusted-firmware";
 			compression = "none";
-			load = <0x3fe70000>;
+			load = <0x4005b000>;
+			hash {
+				algo = "sha256";
+			};
+		};
+		atf-4 {
+			description = "ARM Trusted Firmware";
+			data = /incbin/("./bl31_0x40057000.bin");
+			type = "firmware";
+			arch = "arm64";
+			os = "arm-trusted-firmware";
+			compression = "none";
+			load = <0x40057000>;
 			hash {
 				algo = "sha256";
 			};
 		};
 		optee {
 			description = "TEE";
-			data = /incbin/("tee.bin.gz");
+			data = /incbin/("tee.bin");
 			type = "firmware";
 			arch = "arm64";
 			os = "op-tee";
-			compression = "gzip";
+			compression = "none";
 			
 			load = <0x48400000>;
-			digest {
-				value = /incbin/("./tee.bin.digest");
-				algo = "sha256";
-			};
 			hash {
 				algo = "sha256";
 			};
@@ -101,10 +101,10 @@
 	configurations {
 		default = "conf";
 		conf {
-			description = "rk3576-evb";
+			description = "rk3572-evb";
 			rollback-index = <0x0>;
 			firmware = "atf-1";
-			loadables = "uboot", "atf-2", "atf-3", "optee";
+			loadables = "uboot", "atf-2", "atf-3", "atf-4", "optee";
 			
 			fdt = "fdt";
 			signature {

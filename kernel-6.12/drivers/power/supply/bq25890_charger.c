@@ -141,6 +141,9 @@ struct bq25890_device {
 	int pd_vol;
 	int pd_cur;
 
+	/* Optional hardware OTG pin; boost needs pin high AND F_OTG_CFG=1. */
+	struct gpio_desc *otg_mode_en;
+
 	struct mutex lock; /* protect state data */
 };
 
@@ -1059,11 +1062,27 @@ static int bq25890_set_otg_cfg(struct bq25890_device *bq, u8 val)
 {
 	int ret;
 
-	ret = bq25890_field_write(bq, F_OTG_CFG, val);
-	if (ret < 0)
-		dev_err(bq->dev, "Error switching to boost/charger mode: %d\n", ret);
+	/*
+	 * SY6970/BQ2589x: boost is REG03[5] AND the OTG pin high.
+	 * Drive the pin with the register bit when otg-mode-en-gpios is present.
+	 */
+	if (bq->otg_mode_en) {
+		if (val)
+			gpiod_set_value_cansleep(bq->otg_mode_en, 1);
+	}
 
-	return ret;
+	ret = bq25890_field_write(bq, F_OTG_CFG, val);
+	if (ret < 0) {
+		dev_err(bq->dev, "Error switching to boost/charger mode: %d\n", ret);
+		if (bq->otg_mode_en && val)
+			gpiod_set_value_cansleep(bq->otg_mode_en, 0);
+		return ret;
+	}
+
+	if (bq->otg_mode_en && !val)
+		gpiod_set_value_cansleep(bq->otg_mode_en, 0);
+
+	return 0;
 }
 
 static void bq25890_pump_express_work(struct work_struct *data)
@@ -1455,11 +1474,10 @@ static int bq25890_fw_probe(struct bq25890_device *bq)
 
 static void bq25890_set_pd_param(struct bq25890_device *bq, int vol, int cur)
 {
-	int vindpm, iilim, ichg, vol_limit;
+	int vindpm, iilim, vol_limit;
 	int i = 0;
 
 	iilim = bq25890_find_idx(cur, TBL_IINLIM);
-	ichg = bq25890_find_idx(cur, TBL_ICHG);
 
 	vol_limit = vol;
 	if (vol < 5000000)
@@ -1475,11 +1493,16 @@ static void bq25890_set_pd_param(struct bq25890_device *bq, int vol, int cur)
 		i++;
 	}
 
+	/*
+	 * PD CURRENT_NOW is the adapter input limit (IINLIM), not battery
+	 * ICHG. Overwriting ICHG with that value capped 1-cell charge at
+	 * 500 mA whenever the sink PDO was 5 V / 500 mA, and would exceed
+	 * the cell's 2 A spec if the PDO were raised to 3 A.
+	 */
 	bq25890_field_write(bq, F_IINLIM, iilim);
 	bq25890_field_write(bq, F_VINDPM_OFS, vindpm);
-	bq25890_field_write(bq, F_ICHG, ichg);
-	dev_info(bq->dev, "vol=%d cur=%d  INPUT_CURRENT:%x, INPUT_VOLTAGE:%x, CHARGE_CURRENT:%x\n",
-		 vol, cur, iilim, vindpm, ichg);
+	dev_info(bq->dev, "vol=%d cur=%d  INPUT_CURRENT:%x, INPUT_VOLTAGE:%x\n",
+		 vol, cur, iilim, vindpm);
 
 	bq25890_get_chip_state(bq, &bq->state);
 	power_supply_changed(bq->charger);
@@ -1649,6 +1672,12 @@ static int bq25890_probe(struct i2c_client *client)
 	ret = bq25890_fw_probe(bq);
 	if (ret < 0)
 		return dev_err_probe(dev, ret, "reading device properties\n");
+
+	bq->otg_mode_en = devm_gpiod_get_optional(dev, "otg-mode-en",
+						  GPIOD_OUT_LOW);
+	if (IS_ERR(bq->otg_mode_en))
+		return dev_err_probe(dev, PTR_ERR(bq->otg_mode_en),
+				     "getting otg-mode-en GPIO\n");
 
 	ret = bq25890_hw_init(bq);
 	if (ret < 0) {

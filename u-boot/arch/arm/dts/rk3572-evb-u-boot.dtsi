@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* Board1 wiring; retain the standard RK3572 EVB configuration and drivers. */
+#include "rk3572-u-boot.dtsi"
+
+/ {
+	chosen {
+		/* BootROM's eMMC -> USB selection is the ADC0 hardware strap. */
+		u-boot,spl-boot-order = &sdhci;
+	};
+};
+
+&sdhci {
+	/delete-property/ mmc-hs400-1_8v;
+	/delete-property/ mmc-hs400-enhanced-strobe;
+	max-frequency = <52000000>;
+	cap-mmc-highspeed;
+};
+
+&sdmmc0 {
+	status = "disabled";
+};
+
+&fspi0 {
+	status = "disabled";
+};
+
+&ufs {
+	status = "disabled";
+};
+
+&combphy0_psu {
+	status = "disabled";
+};
+
+&usb_drd0_dwc3 {
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	phys = <&u2phy0_otg>;
+	phy-names = "usb2-phy";
+	status = "okay";
+};

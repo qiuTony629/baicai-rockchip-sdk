@@ -25,7 +25,7 @@ dpkg-deb -R "$SOURCE_DEB" "$PACKAGE_DIR"
 
 # Noble's libdrm-tests owns modetest and supplies the matching DRM tool.
 rm -f "$PACKAGE_DIR/usr/bin/modetest"
-sed -i '/^Version:/s/$/+lubancat1/' "$PACKAGE_DIR/DEBIAN/control"
+sed -i '/^Version:/s/$/+baicai1/' "$PACKAGE_DIR/DEBIAN/control"
 
 # The legacy archive's md5sums also references files absent from its payload.
 (
