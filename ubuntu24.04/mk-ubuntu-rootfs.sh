@@ -2,8 +2,6 @@
 
 # Directory contains the target rootfs
 TARGET_ROOTFS_DIR="binary-noble"
-CHROMIUM_EXPECTED_VERSION="132.0.6834.83+rk15"
-CHROMIUM_DEB="packages/arm64/chromium/chromium-ozone-wayland_132.0.6834.83_arm64.deb"
 
 # Normalize chip-family names from the SDK (e.g. rk3566_rk3568 → rk356x).
 case "$SOC" in
@@ -88,33 +86,17 @@ install_packages() {
     esac
 }
 
-verify_chromium_video_inputs() {
+# Chromium packages are no longer shipped (GitHub 100MB limit + unused).
+# Keep libv4l/rkmpp validation for KDE video decode paths.
+verify_kde_video_inputs() {
     [ "$TARGET" != lite ] || return 0
     [ "$ARCH" = arm64 ] || {
-        echo "Chromium Ozone Wayland is only built for arm64" >&2
+        echo "Patched libv4l stack is only built for arm64" >&2
         return 1
     }
 
-    [ -f "$CHROMIUM_DEB" ] || {
-        echo "Missing Chromium package: $CHROMIUM_DEB" >&2
-        return 1
-    }
-    local package_version
-    package_version="$(dpkg-deb -f "$CHROMIUM_DEB" Version)"
-    [ "$package_version" = "$CHROMIUM_EXPECTED_VERSION" ] || {
-        echo "Expected Chromium $CHROMIUM_EXPECTED_VERSION, found $package_version" >&2
-        return 1
-    }
-
-    (cd packages/arm64/chromium && sha256sum -c SHA256SUMS)
-    test -x overlay/usr/local/sbin/setup-chromium-v4l2-rkmpp.sh
-    test -x overlay/usr/local/sbin/verify-chromium-video-stack
-    grep -F '/usr/local/sbin/setup-chromium-v4l2-rkmpp.sh' \
-        overlay/etc/init.d/rockchip.sh >/dev/null
     grep -Eq '^[[:space:]]*alsa_monitor\.enabled[[:space:]]*=[[:space:]]*false[[:space:]]*$' \
         overlay/etc/wireplumber/main.lua.d/51-disable-alsa.lua
-    test -f overlay/usr/local/share/baicai/chromium-wrapper
-    grep '^CHROME_EXTRA_ARGS=' overlay/usr/local/share/baicai/chromium-wrapper >/dev/null
 
     local package_glob
     local -a package_matches
@@ -166,11 +148,10 @@ fi
 
 echo -e "\033[47;36m Building for $VERSION \033[0m"
 
-# Fail before deleting an existing rootfs if any part of the validated
-# Chromium/video/audio stack is missing or stale.
-verify_chromium_video_inputs
+# Fail before deleting an existing rootfs if the KDE video stack is missing.
+verify_kde_video_inputs
 if [ "${VERIFY_INPUTS_ONLY:-false}" = true ]; then
-    echo "Chromium video stack input verification passed"
+    echo "KDE video stack input verification passed"
     exit 0
 fi
 
@@ -205,11 +186,6 @@ for category in rkaiq rkisp rga2 mpp gst-rkmpp libv4l rknpu2; do
         sudo cp -aL "packages/$ARCH/$category" "$TARGET_ROOTFS_DIR/packages/"
     fi
 done
-if [ "$TARGET" != lite ]; then
-    [ "$ARCH" = arm64 ] || { echo "Chromium Ozone Wayland is only built for arm64" >&2; exit 1; }
-    (cd packages/arm64/chromium && sha256sum -c SHA256SUMS)
-    sudo cp -a "packages/$ARCH/chromium" "$TARGET_ROOTFS_DIR/packages/"
-fi
 # KDE needs the tested pinyin fixes even when using an old base tarball.
 if [ "$TARGET" = kde ]; then
     [ "$ARCH" = arm64 ] || { echo "Patched Maliit is only built for arm64" >&2; exit 1; }
@@ -335,16 +311,6 @@ fi
 
 \${APT_INSTALL} /packages/install_packages/*.deb
 
-if [ "$TARGET" != lite ]; then
-    echo -e "\033[47;36m ------- Install Chromium ----- \033[0m"
-    \${APT_INSTALL} /packages/chromium/*.deb
-    if [ -f /usr/local/share/baicai/chromium-wrapper ]; then
-        install -m 0755 /usr/local/share/baicai/chromium-wrapper \
-            /usr/lib/chromium/chromium-wrapper
-    fi
-    chromium --version
-fi
-
 \${APT_INSTALL} /boot/kerneldeb/* || true
 
 echo -e "\033[47;36m ----- power management ----- \033[0m"
@@ -430,11 +396,6 @@ if [ "$TARGET" == "kde" ]; then
     \${APT_INSTALL} /packages/maliit/maliit-keyboard_2.3.1-5build2+baicai2_arm64.deb
     test "\$(dpkg-query -W -f='\${Version}' maliit-keyboard)" = 2.3.1-5build2+baicai2
     /usr/local/sbin/configure-kde-wayland
-fi
-
-if [ "$TARGET" != lite ]; then
-    EXPECTED_CHROMIUM_VERSION="$CHROMIUM_EXPECTED_VERSION" \
-        /usr/local/sbin/verify-chromium-video-stack
 fi
 
 rm -f /usr/sbin/policy-rc.d

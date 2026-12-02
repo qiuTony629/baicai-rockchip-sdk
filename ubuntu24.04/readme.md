@@ -37,11 +37,11 @@ SOC=rk3572 TARGET=kde ARCH=arm64 ./mk-ubuntu-rootfs.sh
 
 构建时 `prepare-rktoolkit.sh` 会将本地 rktoolkit 包重打包到工作目录，版本追加 `+baicai1`，移除与 `libdrm-tests` 冲突的 `/usr/bin/modetest`。
 
-### KDE 与 Chromium
+### KDE
 
 - `TARGET=kde` 使用 `kde-full`；包清单在 `overlay/usr/local/share/baicai/kde-packages.list`。
 - GPU：Noble Mesa；KWin 使用 DRM + OpenGL（`configure-kde-wayland`）。
-- Chromium Ozone Wayland + 补丁版 libv4l（DMABUF）+ libv4l-rkmpp；启动参数见 `overlay/usr/local/share/baicai/chromium-wrapper`。
+- 补丁版 libv4l（DMABUF）+ libv4l-rkmpp 仍用于硬件视频路径；Chromium 预置 deb 已移除（体积超 GitHub 限制）。
 - Maliit 使用本地 `+baicai2` 修复包（拼音/候选问题）。
 
 ### SoC 相机引擎
