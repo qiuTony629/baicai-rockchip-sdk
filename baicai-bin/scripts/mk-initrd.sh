@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild baicai-bin initrd (U-Boot legacy uImage / gzip ramdisk) for the
-# current kernel tree. Refreshes modules.* metadata and Mali firmware, then
+# current kernel tree. Refreshes modules.* metadata, Mali firmware, and
+# e2fsprogs (for newer ext4 features such as FEATURE_C12/orphan_file), then
 # repacks with mkimage.
 set -euo pipefail
 
@@ -9,7 +10,76 @@ KERNEL_DIR=${KERNEL_DIR:-"$SDK_DIR/kernel"}
 ARCH=${ARCH:-arm64}
 OUT_DIR=${OUT_DIR:-"$SDK_DIR/baicai-bin/initrd/$ARCH"}
 FW_SRC=${FW_SRC:-"$SDK_DIR/ubuntu24.04/overlay-firmware/usr/lib/firmware"}
+# Ubuntu rootfs tree used to refresh e2fsck/glibc (must provide e2fsprogs >= 1.47)
+ROOTFS_SRC=${ROOTFS_SRC:-"$SDK_DIR/ubuntu24.04/binary-noble"}
 BASE_INITRD=${BASE_INITRD:-}
+
+# Copy a file or symlink into dest dir, preserving relative symlink targets.
+install_path() {
+	local src=$1 dest_dir=$2
+	local base
+	base=$(basename "$src")
+	mkdir -p "$dest_dir"
+	rm -f "$dest_dir/$base"
+	cp -a "$src" "$dest_dir/$base"
+}
+
+# Refresh e2fsprogs (+ glibc) so initramfs fsck understands modern ext4 features.
+# Noble e2fsck needs GLIBC_2.38; older initrd libc only went to 2.35.
+refresh_e2fsprogs() {
+	local root=$1 src=$2
+	local libdir="$src/usr/lib/aarch64-linux-gnu"
+	local sbindir="$src/usr/sbin"
+	local dest_lib="$root/usr/lib/aarch64-linux-gnu"
+	local dest_sbin="$root/usr/sbin"
+
+	if [ ! -x "$sbindir/e2fsck" ] || [ ! -e "$libdir/libext2fs.so.2" ]; then
+		echo "[mk-initrd] skip e2fsprogs refresh (missing $sbindir/e2fsck)" >&2
+		return 0
+	fi
+
+	echo "[mk-initrd] refreshing e2fsprogs from $src"
+
+	mkdir -p "$dest_lib" "$dest_sbin"
+
+	# Shared libraries required by e2fsck 1.47+ (and matching glibc)
+	local lib
+	for lib in \
+		ld-linux-aarch64.so.1 \
+		libc.so.6 \
+		libext2fs.so.2 libext2fs.so.2.4 \
+		libe2p.so.2 libe2p.so.2.3 \
+		libcom_err.so.2 libcom_err.so.2.1 \
+		libuuid.so.1 libuuid.so.1.3.0 \
+		libblkid.so.1 libblkid.so.1.1.0
+	do
+		[ -e "$libdir/$lib" ] || {
+			echo "[mk-initrd] missing $libdir/$lib" >&2
+			exit 1
+		}
+		install_path "$libdir/$lib" "$dest_lib"
+	done
+
+	# Binaries (merged /usr: sbin -> usr/sbin)
+	local bin
+	for bin in e2fsck dumpe2fs logsave blkid; do
+		[ -e "$sbindir/$bin" ] || continue
+		install_path "$sbindir/$bin" "$dest_sbin"
+	done
+	# Keep fsck.ext* pointing at the refreshed e2fsck
+	ln -sfn e2fsck "$dest_sbin/fsck.ext2"
+	ln -sfn e2fsck "$dest_sbin/fsck.ext3"
+	ln -sfn e2fsck "$dest_sbin/fsck.ext4"
+
+	# Best-effort version stamp for logs
+	if command -v qemu-aarch64-static >/dev/null; then
+		qemu-aarch64-static -L "$root" "$dest_sbin/e2fsck" -V 2>&1 | head -1 \
+			| sed 's/^/[mk-initrd] /' || true
+	else
+		strings "$dest_sbin/e2fsck" | grep -E '^e2fsck [0-9]' | head -1 \
+			| sed 's/^/[mk-initrd] /' || true
+	fi
+}
 
 KERNEL_VER=$(make -s -C "$KERNEL_DIR" kernelversion)
 MAIN_VER=$(printf '%s' "$KERNEL_VER" | cut -d. -f1,2)
@@ -70,6 +140,13 @@ if [ -d "$FW_SRC" ]; then
 			cp -a "$FW_SRC/arm/mali" "$ROOT/lib/firmware/arm/" 2>/dev/null || true
 		fi
 	fi
+fi
+
+# Upgrade e2fsck so rootfs with orphan_file / FEATURE_C12 can be checked
+if [ -d "$ROOTFS_SRC" ]; then
+	refresh_e2fsprogs "$ROOT" "$ROOTFS_SRC"
+else
+	echo "[mk-initrd] WARN: ROOTFS_SRC missing ($ROOTFS_SRC); e2fsprogs not refreshed" >&2
 fi
 
 OUT_FILE="$OUT_DIR/initrd-$KERNEL_VER"
