@@ -97,8 +97,13 @@ export LC_ALL=C.UTF-8
 # Do not start target services while constructing the image.
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod +x /usr/sbin/policy-rc.d
-apt-get -y update
-apt-get -y --no-install-recommends install ca-certificates
+# APT 3.2 uses OpenSSL and looks under /usr/lib/ssl/certs, which does not exist
+# in Ubuntu Base until openssl + ca-certificates are installed; point bootstrap
+# APT explicitly at the copied host CA bundle.
+apt-get -y -o Acquire::https::CaInfo=/etc/ssl/certs/ca-certificates.crt update
+apt-get -y --no-install-recommends \
+	-o Acquire::https::CaInfo=/etc/ssl/certs/ca-certificates.crt \
+	install ca-certificates
 apt-get -y -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade
 
 if [ "$TARGET" = "kde" ]; then
