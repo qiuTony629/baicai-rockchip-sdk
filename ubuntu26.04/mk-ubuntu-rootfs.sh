@@ -179,18 +179,18 @@ if compgen -G '../linux-headers*.deb' >/dev/null; then
 	sudo cp -vrpf "../${Image_Deb/headers/image}" "$TARGET_ROOTFS_DIR/boot/kerneldeb/"
 fi
 
-# overlay folder
-sudo cp -rpf overlay/* "$TARGET_ROOTFS_DIR/"
+# overlay folder (never preserve host UID/GID such as 1000 -> cat)
+sudo cp -rf --no-preserve=ownership overlay/* "$TARGET_ROOTFS_DIR/"
 
 # overlay-firmware folder
-sudo cp -rpf overlay-firmware/* "$TARGET_ROOTFS_DIR/"
+sudo cp -rf --no-preserve=ownership overlay-firmware/* "$TARGET_ROOTFS_DIR/"
 
 # UWE5621 WiFi/BT firmware
 for UWE_FW_SRC in ../kernel/firmware/uwe5621ds ../kernel-6.12/firmware/uwe5621ds; do
 	if [ -d "$UWE_FW_SRC" ]; then
 		echo -e "\033[47;36m Install UWE5621 firmware from $UWE_FW_SRC \033[0m"
 		sudo mkdir -p "$TARGET_ROOTFS_DIR/lib/firmware/uwe5621ds"
-		sudo cp -a "$UWE_FW_SRC"/. "$TARGET_ROOTFS_DIR/lib/firmware/uwe5621ds/"
+		sudo cp -rf --no-preserve=ownership "$UWE_FW_SRC"/. "$TARGET_ROOTFS_DIR/lib/firmware/uwe5621ds/"
 		# sprdwl_ng looks up wifi_<chipid>_<n>ant.ini under /lib/firmware by default
 		sudo ln -sf uwe5621ds/wifi_56630001_3ant.ini \
 			"$TARGET_ROOTFS_DIR/lib/firmware/wifi_56630001_3ant.ini"
@@ -200,7 +200,7 @@ done
 
 # overlay-debug folder (adb, video, camera test files)
 if [ "$VERSION" = "debug" ]; then
-	sudo cp -rpf overlay-debug/* "$TARGET_ROOTFS_DIR/"
+	sudo cp -rf --no-preserve=ownership overlay-debug/* "$TARGET_ROOTFS_DIR/"
 fi
 
 # Normalize sources even when reusing a base cache made by an older script.
@@ -224,10 +224,14 @@ ID=$(stat --format %u "$TARGET_ROOTFS_DIR")
 
 sudo chroot "$TARGET_ROOTFS_DIR/" /bin/bash -e << EOF
 
-# Fixup owners
+# Fixup owners: ensure system directories outside /home are root-owned and not group-writable.
 if [ "$ID" -ne 0 ]; then
 	find / -user $ID -exec chown -h 0:0 {} \;
 fi
+find /etc /usr -user 1000 -exec chown -h 0:0 {} + 2>/dev/null || true
+chmod 0755 / /etc /usr /usr/share /usr/lib /usr/local 2>/dev/null || true
+[ -d /etc/bluetooth ] && chown -R 0:0 /etc/bluetooth && chmod 0555 /etc/bluetooth
+[ -f /etc/bluetooth/main.conf ] && chmod 0644 /etc/bluetooth/main.conf
 for u in \$(ls /home/); do
 	chown -h -R \$u:\$u /home/\$u
 done
@@ -358,7 +362,7 @@ EOF
 # Panthor CSF blobs that are not in Ubuntu's linux-firmware package.
 # RK3572 (Mali-G310 / GPU id 0xacb4) needs arm/mali/arch10.12/mali_csffw.bin.
 echo -e "\033[47;36m Re-apply overlay-firmware (mali_csffw for Panthor) \033[0m"
-sudo cp -rpf overlay-firmware/* "$TARGET_ROOTFS_DIR/"
+sudo cp -rf --no-preserve=ownership overlay-firmware/* "$TARGET_ROOTFS_DIR/"
 test -f "$TARGET_ROOTFS_DIR/usr/lib/firmware/arm/mali/arch10.12/mali_csffw.bin"
 
 source ./mk-image.sh

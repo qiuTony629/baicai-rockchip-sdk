@@ -126,20 +126,23 @@ if command -v depmod >/dev/null; then
 	depmod -b "$ROOT" "$KERNEL_VER" 2>/dev/null || true
 fi
 
-# Sync firmware used early by builtin drivers (e.g. panthor)
+# Sync firmware used early by builtin drivers (e.g. panthor, rtl_bt UART BT)
 if [ -d "$FW_SRC" ]; then
 	mkdir -p "$ROOT/usr/lib/firmware" "$ROOT/lib/firmware"
-	if [ -d "$FW_SRC/arm/mali" ]; then
-		rm -rf "$ROOT/usr/lib/firmware/arm/mali"
-		mkdir -p "$ROOT/usr/lib/firmware/arm"
-		cp -a "$FW_SRC/arm/mali" "$ROOT/usr/lib/firmware/arm/"
-		# Keep legacy lib/firmware symlink tree consistent if present
-		if [ -L "$ROOT/lib" ] || [ -d "$ROOT/lib/firmware" ]; then
-			mkdir -p "$ROOT/lib/firmware/arm"
-			rm -rf "$ROOT/lib/firmware/arm/mali"
-			cp -a "$FW_SRC/arm/mali" "$ROOT/lib/firmware/arm/" 2>/dev/null || true
+	for fw_sub in arm/mali rtl_bt; do
+		if [ -d "$FW_SRC/$fw_sub" ]; then
+			fw_parent=$(dirname "$fw_sub")
+			rm -rf "$ROOT/usr/lib/firmware/$fw_sub"
+			mkdir -p "$ROOT/usr/lib/firmware/$fw_parent"
+			cp -a --no-preserve=ownership "$FW_SRC/$fw_sub" "$ROOT/usr/lib/firmware/$fw_parent/"
+			# Keep legacy lib/firmware symlink tree consistent if present
+			if [ -L "$ROOT/lib" ] || [ -d "$ROOT/lib/firmware" ]; then
+				mkdir -p "$ROOT/lib/firmware/$fw_parent"
+				rm -rf "$ROOT/lib/firmware/$fw_sub"
+				cp -a --no-preserve=ownership "$FW_SRC/$fw_sub" "$ROOT/lib/firmware/$fw_parent/" 2>/dev/null || true
+			fi
 		fi
-	fi
+	done
 fi
 
 # Upgrade e2fsck so rootfs with orphan_file / FEATURE_C12 can be checked

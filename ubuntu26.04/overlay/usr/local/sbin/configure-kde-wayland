@@ -19,7 +19,13 @@ CONFIG
 cat > /etc/sddm.conf.d/10-wayland.conf <<'CONFIG'
 [General]
 DisplayServer=wayland
-DefaultSession=plasma.desktop
+GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+
+[Theme]
+Current=breeze
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
 CONFIG
 cat > /etc/systemd/user/plasma-kwin_wayland.service.d/drm.conf <<'CONFIG'
 [Service]
@@ -81,6 +87,10 @@ CONFIG
 mkdir -p /home/cat/.config
 cp -a /etc/skel/.config/. /home/cat/.config/
 chown -R cat:cat /home/cat/.config
+
+if id sddm >/dev/null 2>&1; then
+    usermod -aG video,render sddm || true
+fi
 
 printf '/usr/bin/sddm\n' > /etc/X11/default-display-manager
 systemctl enable sddm

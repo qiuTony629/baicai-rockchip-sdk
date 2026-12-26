@@ -117,5 +117,15 @@ if [ -e /usr/lib/aarch64-linux-gnu/ ]; then
     ln -Tsf lib /usr/lib64
 fi
 
+# Fallback for builtin Realtek UART Bluetooth if initrd lacked rtl_bt firmware:
+# once rootfs /lib/firmware is mounted, rebind serial0-0 so hci_uart_h5 loads FW.
+if [ -e /sys/bus/serial/drivers/hci_uart_h5/serial0-0 ] && command -v hciconfig >/dev/null 2>&1; then
+    if hciconfig hci0 2>/dev/null | grep -q 'BD Address: 00:00:00:00:00:00'; then
+        echo serial0-0 > /sys/bus/serial/drivers/hci_uart_h5/unbind || true
+        sleep 1
+        echo serial0-0 > /sys/bus/serial/drivers/hci_uart_h5/bind || true
+    fi
+fi
+
 # sync system time
 hwclock --systohc
