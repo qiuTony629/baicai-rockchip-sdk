@@ -442,6 +442,14 @@ static int dw_mipi_dsi_gen_pkt_hdr_write(struct dw_mipi_dsi *dsi, u32 hdr_val)
 		return ret;
 	}
 
+	/*
+	 * GEN_CMD_EMPTY | GEN_PLD_W_EMPTY only confirms the APB FIFO has
+	 * drained into the DSI serializer, not that the LP packet has finished
+	 * shifting out on Data0 and returned to LP11. Allow the wire transfer
+	 * to complete before the next dw_mipi_message_config() / command.
+	 */
+	usleep_range(100, 150);
+
 	return 0;
 }
 
