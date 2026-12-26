@@ -198,23 +198,23 @@ build_ubuntu()
 	cd "$RK_UBUNTU_NUMBER"
 
 	## Not always using full build
-	if [ -f $RK_ROOTFS_IMAGE ]; then
-	# image build with SDK
+	if [ -f "$RK_ROOTFS_IMAGE" ]; then
+	# image built with SDK
 		notice "[    Already Exists IMG,  Skip Make Ubuntu Scripts    ]"
-		notice "[ Delate $RK_ROOTFS_IMAGE To Rebuild Ubuntu IMG ]"
+		notice "[ Delete $RK_ROOTFS_IMAGE To Rebuild Ubuntu IMG ]"
 		ln -rsf "$PWD/$RK_ROOTFS_IMAGE" "$IMAGE_DIR/rootfs.ext4"
-	elif [ -f ubuntu-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-rootfs.img  ]; then
-	# image build with ubuntu scripts
-		notice Use ubuntu-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-rootfs.img to build update.img
+	elif [ -f "ubuntu-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-rootfs.img" ]; then
+	# image built with ubuntu scripts
+		notice "Use ubuntu-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-rootfs.img to build update.img"
 		ln -rsf "$PWD/ubuntu-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-rootfs.img" \
 			"$IMAGE_DIR/rootfs.ext4"
 	else
-	# building iamge
+	# building image
 		notice "No $RK_ROOTFS_IMAGE, Run Make Ubuntu Scripts"
-			if ! compgen -G "ubuntu-base-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-$ARCH-*.tar.gz" >/dev/null; then
-				notice "build ubuntu-base-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-$ARCH-*.tar.gz"
-				TARGET=$RK_ROOTFS_TARGET ARCH=$ARCH ./mk-base-ubuntu.sh
-			fi
+		if ! compgen -G "ubuntu-base-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-$ARCH-*.tar.gz" >/dev/null; then
+			notice "build ubuntu-base-$RK_UBUNTU_VERSION-$RK_ROOTFS_TARGET-$ARCH-*.tar.gz"
+			TARGET=$RK_ROOTFS_TARGET ARCH=$ARCH ./mk-base-ubuntu.sh
+		fi
 		TARGET=$RK_ROOTFS_TARGET VERSION=$RK_ROOTFS_DEBUG \
 		RK_ROOTFS_IMAGE=$RK_ROOTFS_IMAGE SOC=$RK_CHIP ARCH=$ARCH \
 		RK_KERNEL_DTS_NAME=$RK_KERNEL_DTS_NAME \

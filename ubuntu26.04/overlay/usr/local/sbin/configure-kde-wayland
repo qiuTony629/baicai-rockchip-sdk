@@ -1,0 +1,87 @@
+#!/bin/sh
+set -eu
+# Run inside a fresh Resolute (26.04) rootfs after installing KDE Plasma 6 and
+# plasma-keyboard packages.
+# GPU: Mesa Panfrost/Panthor (no proprietary libmali).
+. /etc/os-release
+[ "$VERSION_CODENAME" = resolute ]
+
+PLASMA_KEYBOARD_DESKTOP=/usr/share/applications/org.kde.plasma.keyboard.desktop
+test -f "$PLASMA_KEYBOARD_DESKTOP"
+
+mkdir -p /etc/sddm.conf.d /etc/systemd/user/plasma-kwin_wayland.service.d
+cat > /etc/sddm.conf.d/20-autologin-wayland.conf <<'CONFIG'
+[Autologin]
+User=cat
+Session=plasma.desktop
+Relogin=false
+CONFIG
+cat > /etc/sddm.conf.d/10-wayland.conf <<'CONFIG'
+[General]
+DisplayServer=wayland
+DefaultSession=plasma.desktop
+CONFIG
+cat > /etc/systemd/user/plasma-kwin_wayland.service.d/drm.conf <<'CONFIG'
+[Service]
+Environment=KWIN_COMPOSE=O2
+CONFIG
+cat > /etc/systemd/user/plasma-kwin_wayland.service.d/virtual-keyboard.conf <<'CONFIG'
+[Service]
+UnsetEnvironment=QT_IM_MODULE GTK_IM_MODULE XMODIFIERS
+Environment=KWIN_IM_SHOW_ALWAYS=1
+CONFIG
+if [ -f /etc/profile.d/x11.sh ]; then
+    sed -i '/^export DISPLAY=/d' /etc/profile.d/x11.sh
+fi
+
+# Defaults apply to new users; initialize the SDK's existing cat account too.
+mkdir -p /etc/skel/.config/plasma-workspace/env /etc/skel/.config/autostart
+# Plasma 6 PowerDevil stores display idle timeouts in seconds in powerdevilrc.
+for profile in AC Battery LowBattery; do
+    kwriteconfig6 --file /etc/skel/.config/powerdevilrc \
+        --group "$profile" --group Display --key TurnOffDisplayWhenIdle true
+    kwriteconfig6 --file /etc/skel/.config/powerdevilrc \
+        --group "$profile" --group Display --key TurnOffDisplayIdleTimeoutSec 600
+    kwriteconfig6 --file /etc/skel/.config/powerdevilrc \
+        --group "$profile" --group Display --key DimDisplayWhenIdle true
+    kwriteconfig6 --file /etc/skel/.config/powerdevilrc \
+        --group "$profile" --group Display --key DimDisplayIdleTimeoutSec 540
+done
+
+# PulseAudio is activated by its systemd socket; X11 modules are unused.
+cat > /etc/skel/.config/autostart/pulseaudio.desktop <<'CONFIG'
+[Desktop Entry]
+Type=Application
+Name=PulseAudio X11 integration
+Hidden=true
+CONFIG
+
+cat > /etc/skel/.config/plasma-workspace/env/50-plasma-keyboard-wayland.sh <<'CONFIG'
+if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
+    unset QT_IM_MODULE GTK_IM_MODULE XMODIFIERS QT_QUICK_BACKEND
+    export QT_QPA_PLATFORM=wayland
+    export GDK_BACKEND=wayland
+fi
+CONFIG
+
+cat > /etc/skel/.config/plasma-localerc <<'CONFIG'
+[Formats]
+LANG=zh_CN.UTF-8
+[Translations]
+LANGUAGE=zh_CN:zh
+CONFIG
+
+# Select plasma-keyboard as the default KWin Wayland virtual/touch keyboard.
+cat > /etc/skel/.config/kwinrc <<CONFIG
+[Wayland]
+InputMethod=${PLASMA_KEYBOARD_DESKTOP}
+VirtualKeyboardEnabled=true
+CONFIG
+
+mkdir -p /home/cat/.config
+cp -a /etc/skel/.config/. /home/cat/.config/
+chown -R cat:cat /home/cat/.config
+
+printf '/usr/bin/sddm\n' > /etc/X11/default-display-manager
+systemctl enable sddm
+systemctl set-default graphical.target

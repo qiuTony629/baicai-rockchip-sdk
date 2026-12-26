@@ -26,9 +26,6 @@
 /kernel-6.12/arch/arm64/boot/Image
 /kernel-6.12/arch/arm64/boot/Image.gz
 
-# Oversized browser packages (exceed GitHub 100MB limit)
-/ubuntu24.04/packages/arm64/chromium/
-
 # Python bytecode under overlays
 **/__pycache__/
 *.py[cod]

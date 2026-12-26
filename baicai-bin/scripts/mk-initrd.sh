@@ -9,9 +9,9 @@ SDK_DIR=$(cd "$(dirname "$0")/../.." && pwd)
 KERNEL_DIR=${KERNEL_DIR:-"$SDK_DIR/kernel"}
 ARCH=${ARCH:-arm64}
 OUT_DIR=${OUT_DIR:-"$SDK_DIR/baicai-bin/initrd/$ARCH"}
-FW_SRC=${FW_SRC:-"$SDK_DIR/ubuntu24.04/overlay-firmware/usr/lib/firmware"}
+FW_SRC=${FW_SRC:-"$SDK_DIR/ubuntu26.04/overlay-firmware/usr/lib/firmware"}
 # Ubuntu rootfs tree used to refresh e2fsck/glibc (must provide e2fsprogs >= 1.47)
-ROOTFS_SRC=${ROOTFS_SRC:-"$SDK_DIR/ubuntu24.04/binary-noble"}
+ROOTFS_SRC=${ROOTFS_SRC:-"$SDK_DIR/ubuntu26.04/binary-resolute"}
 BASE_INITRD=${BASE_INITRD:-}
 
 # Copy a file or symlink into dest dir, preserving relative symlink targets.
@@ -25,7 +25,7 @@ install_path() {
 }
 
 # Refresh e2fsprogs (+ glibc) so initramfs fsck understands modern ext4 features.
-# Noble e2fsck needs GLIBC_2.38; older initrd libc only went to 2.35.
+# Resolute e2fsck needs newer glibc; older initrd libc only went to 2.35.
 refresh_e2fsprogs() {
 	local root=$1 src=$2
 	local libdir="$src/usr/lib/aarch64-linux-gnu"

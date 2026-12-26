@@ -22,13 +22,13 @@ if RK_UBUNTU
 
 config RK_UBUNTU_VERSION
 	string
-	default "noble"
+	default "resolute"
 
 config RK_UBUNTU_NUMBER
 	string
-	default "ubuntu24.04"
+	default "ubuntu26.04"
 
-config RK_UBUNTU_NOBLE
+config RK_UBUNTU_RESOLUTE
 	bool
 	default y
 
@@ -49,5 +49,5 @@ config RK_UBUNTU_ARMHF
 
 endchoice # rootfs arch
 
-endif # Debian
-endmenuconfig # Debian
+endif # Ubuntu
+endmenuconfig # Ubuntu
