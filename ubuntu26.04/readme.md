@@ -11,7 +11,7 @@ Ubuntu 仓库由本目录的 DEB822 模板 `ubuntu.sources` 配置，默认地�
 主机需要 sudo、qemu-user-static、binfmt-support、wget、tar、e2fsprogs 及 SDK 构建依赖。
 
 ```sh
-./build.sh Baicai_rk3572_ubuntu_kde_defconfig
+./build.sh rk3572:Baicai_rk3572_ubuntu_kde_defconfig
 ./build.sh ubuntu
 ```
 
